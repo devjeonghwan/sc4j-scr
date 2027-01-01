@@ -150,7 +150,8 @@ public final class MinimapImage {
     private static final @NotNull NearestColor PREVIEW_OTHER_COLOR = NearestColor.BLUE;
 
     /**
-     * Creates a {@link MinimapImage} instance whose bitmap dimensions, divisor and zoom follow the longer map side.
+     * Creates a {@link MinimapImage} instance whose bitmap dimensions, divisor and zoom follow the longer map side. The bitmap holds at least one
+     * dot of the smallest size.
      *
      * @param mapWidth  the map width in tiles
      * @param mapHeight the map height in tiles
@@ -166,12 +167,13 @@ public final class MinimapImage {
         }
 
         if (longer == MEDIUM_MAP_SIDE || longer == STANDARD_MAP_SIDE) {
-            return new MinimapImage(mapWidth, mapHeight, mapWidth, mapHeight, 1, 0, scale, bitmap);
+            return new MinimapImage(mapWidth, mapHeight, Math.max(mapWidth, MINIMUM_DOT_SIZE), Math.max(mapHeight, MINIMUM_DOT_SIZE), 1, 0, scale, bitmap);
         }
 
         if (longer == LARGE_MAP_SIDE || longer == MAXIMUM_MAP_SIDE) {
             return new MinimapImage(mapWidth, mapHeight,
-                                    mapWidth / REDUCED_BITMAP_DIVISOR, mapHeight / REDUCED_BITMAP_DIVISOR,
+                                    Math.max(mapWidth / REDUCED_BITMAP_DIVISOR, MINIMUM_DOT_SIZE),
+                                    Math.max(mapHeight / REDUCED_BITMAP_DIVISOR, MINIMUM_DOT_SIZE),
                                     REDUCED_BITMAP_DIVISOR, 0, scale, bitmap);
         }
 
@@ -280,8 +282,10 @@ public final class MinimapImage {
         GameMap map = view.getMap();
         LocalVision vision = view.getLocalVision();
         boolean replayOrObserver = vision.isReplayOrObserver();
-        int scale = getRendererScale(map.getWidth(), map.getHeight(), DEFAULT_RESOLUTION);
-        MinimapImage image = createImage(map.getWidth(), map.getHeight(), scale, !assets.getAssetSet().isHd());
+        int mapWidth = view.getShownMapWidth();
+        int mapHeight = view.getShownMapHeight();
+        int scale = getRendererScale(mapWidth, mapHeight, DEFAULT_RESOLUTION);
+        MinimapImage image = createImage(mapWidth, mapHeight, scale, !assets.getAssetSet().isHd());
 
         image.colorMode   = colorMode;
         image.blinks      = blinks;
@@ -312,17 +316,18 @@ public final class MinimapImage {
         // The terrain and creep layers keep their texels while the terrain is not dirty; the fog layer (one texel per tile) and the fogged
         // terrain of the bitmap are filled again on every refresh.
         if (showTerrain && image.bitmap) {
-            image.updateFoggedTerrain(map, view.createTileReader(), assets, vision, sameCanvas ? previous : null);
+            image.updateFoggedTerrain(view, assets, vision, sameCanvas ? previous : null);
         } else if (showTerrain) {
-            image.updateTerrain(map, view.createTileReader(), assets, previous);
+            image.updateTerrain(view, assets, previous);
 
-            int[] fog = sameCanvas && previous.fogLayer != null ? previous.fogLayer : new int[map.getWidth() * map.getHeight()];
+            int[] fog = sameCanvas && previous.fogLayer != null ? previous.fogLayer : new int[mapWidth * mapHeight];
             int viewMask = vision.getViewMask();
             boolean revealed = replayOrObserver && vision.isRevealed();
             int unexplored = replayOrObserver ? FOG_UNEXPLORED_OBSERVER : FOG_UNEXPLORED;
 
             for (int tile = 0; tile < fog.length; tile++) {
-                int index = getFogIndex(map.hasTileFlags() ? map.getTileFlags(tile) : 0, replayOrObserver, viewMask, revealed);
+                int flags = map.hasTileFlags() ? map.getTileFlags(view.getMapTileIndex(tile)) : 0;
+                int index = getFogIndex(flags, replayOrObserver, viewMask, revealed);
 
                 fog[tile] = (index >= VISIBLE_FOG_INDEX ? 0 : index == EXPLORED_FOG_INDEX ? FOG_EXPLORED : unexplored) << ALPHA_SHIFT;
             }
@@ -828,14 +833,15 @@ public final class MinimapImage {
      * minitile of the live tile, remapped to a palette index without a colour cycle. An unexplored tile shows the palette colour nearest to black, an
      * explored tile that is not visible the darkened index ({@link InterfaceAssets#getMinimapFogIndex}). Texels outside the map stay empty.
      *
-     * @param map      the map, whose tile flags hold the fog
-     * @param tileIds  the tile ids of the game's terrain by row-major tile index ({@link ScrGameView#createTileReader})
+     * @param view     the game view, whose map's tile flags hold the fog of the tiles of its terrain
      * @param assets   the tileset assets
      * @param vision   the vision of the local view
      * @param previous the previous image of the same canvas, or {@code null}
      */
-    private void updateFoggedTerrain(@NotNull GameMap map, @NotNull IntUnaryOperator tileIds,
-                                     @NotNull InterfaceAssets assets, @NotNull LocalVision vision, @Nullable MinimapImage previous) {
+    private void updateFoggedTerrain(@NotNull ScrGameView view, @NotNull InterfaceAssets assets, @NotNull LocalVision vision,
+                                     @Nullable MinimapImage previous) {
+        GameMap map = view.getMap();
+        IntUnaryOperator tileIds = view.createTileReader();
         int[] terrain;
 
         if (previous != null && previous.terrainLayer != null) {
@@ -856,7 +862,8 @@ public final class MinimapImage {
         for (int y = 0; y < rows; y++) {
             for (int x = 0; x < columns; x++) {
                 int tile = (y * this.divisor >> this.zoom) * this.mapWidth + (x * this.divisor >> this.zoom);
-                int fogIndex = getFogIndex(map.hasTileFlags() ? map.getTileFlags(tile) : 0, replayOrObserver, viewMask, revealed);
+                int flags = map.hasTileFlags() ? map.getTileFlags(view.getMapTileIndex(tile)) : 0;
+                int fogIndex = getFogIndex(flags, replayOrObserver, viewMask, revealed);
                 int color = unexplored;
 
                 if (fogIndex != 0) {
@@ -878,20 +885,20 @@ public final class MinimapImage {
     /**
      * Updates changed terrain samples and transfers compatible previous terrain storage.
      *
-     * @param map      the map, whose overlay tiles the samples show first
-     * @param tileIds  the tile ids of the game's terrain by row-major tile index ({@link ScrGameView#createTileReader})
+     * @param view     the game view, whose map's overlay tiles the samples show first, then the tiles of its terrain
      * @param assets   the tileset assets
      * @param previous the previous image, or {@code null}
      */
-    private void updateTerrain(@NotNull GameMap map, @NotNull IntUnaryOperator tileIds,
-                               @NotNull InterfaceAssets assets, @Nullable MinimapImage previous) {
-        int[] base = new int[map.getWidth() * map.getHeight()];
+    private void updateTerrain(@NotNull ScrGameView view, @NotNull InterfaceAssets assets, @Nullable MinimapImage previous) {
+        GameMap map = view.getMap();
+        IntUnaryOperator tileIds = view.createTileReader();
+        int[] base = new int[this.mapWidth * this.mapHeight];
         int[] live = new int[base.length];
 
         for (int tile = 0; tile < base.length; tile++) {
             live[tile] = tileIds.applyAsInt(tile);
 
-            int retained = map.hasOverlayTiles() ? map.getOverlayTileId(tile) : 0;
+            int retained = map.hasOverlayTiles() ? map.getOverlayTileId(view.getMapTileIndex(tile)) : 0;
 
             base[tile] = retained != 0 ? retained : live[tile];
         }

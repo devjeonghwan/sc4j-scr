@@ -129,10 +129,10 @@ final class TerrainRegionsTest {
 
         Assertions.assertThrows(IndexOutOfBoundsException.class, () -> regions.getTerrainType(REGION_CAPACITY));
         Assertions.assertThrows(IndexOutOfBoundsException.class, () -> regions.getComponent(-1));
-        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> regions.getTileRegion(1L << Integer.SIZE));
         Assertions.assertThrows(IndexOutOfBoundsException.class, () -> regions.setTileRegion(-1, 7));
         Assertions.assertThrows(IndexOutOfBoundsException.class, () -> regions.setPartialTile(TerrainRegionCheck.PARTIAL_COUNT, 1, 2, 3));
         Assertions.assertThrows(IndexOutOfBoundsException.class, () -> regions.getPartialFirstRegion(TerrainRegionCheck.PARTIAL_REGION_BASE - 1));
+        Assertions.assertEquals(0, regions.getTileRegion(1L << Integer.SIZE));
         Assertions.assertEquals(original, StateHashTestUtils.compute(regions::contributeStateHash));
         Assertions.assertEquals(saved, saveRegions(regions));
     }

@@ -1,23 +1,23 @@
 package org.fogofwarlabs.sc4j.scr.game.trigger.eud;
 
+import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshot;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
+import org.fogofwarlabs.sc4j.scr.game.map.MapStringSection;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayRuntime;
 import org.fogofwarlabs.sc4j.scr.game.session.LiveGame;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
-import org.fogofwarlabs.sc4j.scr.game.test.GameResourcesExtension;
-import org.fogofwarlabs.sc4j.scr.game.test.GameTestResources;
-import org.fogofwarlabs.sc4j.scr.game.test.InstallationTestResources;
-import org.fogofwarlabs.sc4j.scr.game.test.LiveMapGameScenario;
-import org.fogofwarlabs.sc4j.scr.game.test.ProvidedMemorySource;
-import org.fogofwarlabs.sc4j.scr.game.test.RunningGameScenario;
+import org.fogofwarlabs.sc4j.scr.game.test.*;
 import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.fogofwarlabs.sc4j.scr.game.trigger.TriggerModifiers;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.ClassicHostValueRegion;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.ClassicReplayFlagRegion;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.ClassicStatTextRegion;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.ClassicStorageRegion;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.unit.ClassicUnitTableRegion;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
@@ -48,7 +48,7 @@ final class GameMemoryWriteTest {
     private static final int FIRST_ACTIVE_UNIT = 0x628430;
 
     /**
-     * The view position in tiles, and the map size after it, which accepts only its current value.
+     * The view position in tiles, and the map size after it.
      */
     private static final int VIEW_TILES = 0x57F1D0;
     private static final int MAP_SIZE = 0x57F1D4;
@@ -61,9 +61,10 @@ final class GameMemoryWriteTest {
      */
     private static final int GRP_TABLE = 0x51CED0;
     /**
-     * The draw order lists of the sprites, whose memory SC4J does not provide.
+     * An address outside the native regions, for storage and, after it, for a value that refuses its writes.
      */
-    private static final int UNSUPPORTED_MEMORY = 0x629C90;
+    private static final int ADDED_STORAGE = 0x0F000000;
+    private static final int REFUSING_VALUE = ADDED_STORAGE + Integer.BYTES;
     /**
      * The key states whose DWORDs show the live keys and ignore writes.
      */
@@ -95,6 +96,7 @@ final class GameMemoryWriteTest {
 
     private static final int AMOUNT = 12_345;
     private static final int HIT_POINTS = 5 * 256;
+    private static final int WRITTEN_MAP_WIDTH = 64;
     private static final int TEXT_OFFSET = 0x1001;
 
     private static final int TICKS = 30;
@@ -346,7 +348,6 @@ final class GameMemoryWriteTest {
 
             checkRefusal(ClassicMemoryRefusal.EUD_FAILURE, unit + FAILING_FIELD, game, unit + SUBUNIT_FIELD, createBytes(1, 1));
             checkRefusal(ClassicMemoryRefusal.EUD_FAILURE, 0, game, 0, createBytes(1));
-            checkRefusal(ClassicMemoryRefusal.UNSUPPORTED, UNSUPPORTED_MEMORY, game, UNSUPPORTED_MEMORY, createBytes(1));
             checkRefusal(ClassicMemoryRefusal.READ_ONLY, GRP_TABLE + 1, game, GRP_TABLE + 1, new byte[]{1});
             checkRefusal(ClassicMemoryRefusal.EUD_FAILURE, ClassicUnitTableRegion.BASE + FAILING_FIELD, game,
                          ClassicUnitTableRegion.BASE + FAILING_FIELD, createBytes(1));
@@ -398,18 +399,47 @@ final class GameMemoryWriteTest {
     }
 
     @Test
-    void a_refused_value_ends_the_write_and_keeps_the_values_before_it(@NotNull InstallationTestResources resources) throws IOException {
-        Game game = startEudWithSpace(resources).getGame();
-        int size = readDword(game, MAP_SIZE);
+    void the_memory_of_the_triggers_is_unsupported_in_a_game_without_eud_triggers(@NotNull InstallationTestResources resources) throws IOException {
+        Game game = RunningGameScenario.startLiveGame(resources.getGameData()).getGame();
+        MapStringSection strings = game.getInterfaceLink().getMessageLines().getMapStringSection();
+        int node = ClassicDynamicRegionsUtils.getFirstTriggerNodeBase(strings == null ? 0 : strings.getSize());
+        long hash = computeHash(game);
 
-        checkRefusal(ClassicMemoryRefusal.UNSUPPORTED, MAP_SIZE, game, VIEW_TILES, createBytes(0x00030002, size + 1));
+        checkRefusal(ClassicMemoryRefusal.UNSUPPORTED, node, game, node, createBytes(1));
+
+        Assertions.assertEquals(hash, computeHash(game));
+        Assertions.assertNull(requireTriggers(game).findAddressSpace());
+    }
+
+    @Test
+    void a_write_of_the_map_size_changes_the_size_of_the_map(@NotNull InstallationTestResources resources) throws IOException {
+        Game game = startEudWithSpace(resources).getGame();
+        int height = game.getMap().getHeight();
+
+        game.writeMemory(VIEW_TILES, createBytes(0x00030002, WRITTEN_MAP_WIDTH | height << Short.SIZE));
 
         Assertions.assertEquals(0x00030002, readDword(game, VIEW_TILES));
-        Assertions.assertEquals(size, readDword(game, MAP_SIZE));
+        Assertions.assertEquals(WRITTEN_MAP_WIDTH | height << Short.SIZE, readDword(game, MAP_SIZE));
+        Assertions.assertEquals(WRITTEN_MAP_WIDTH, game.getMap().getWidth());
+        Assertions.assertEquals(height, game.getMap().getHeight());
+    }
 
-        game.writeMemory(VIEW_TILES, createBytes(0x00050004, size));
+    @Test
+    void a_refused_value_ends_the_write_and_keeps_the_values_before_it(@NotNull InstallationTestResources resources) throws IOException {
+        Game game = startEudWithSpace(resources).getGame();
+        ClassicAddressSpace space = requireTriggers(game).findAddressSpace();
 
-        Assertions.assertEquals(0x00050004, readDword(game, VIEW_TILES));
+        Assertions.assertNotNull(space);
+
+        space.add(new ClassicStorageRegion(ADDED_STORAGE, Integer.BYTES));
+        space.add(new ClassicHostValueRegion(REFUSING_VALUE, () -> 0, value -> {
+            throw Exceptions.newUnsupportedOperationException("The value refuses the write of {0}.", value);
+        }));
+
+        checkRefusal(ClassicMemoryRefusal.UNSUPPORTED, REFUSING_VALUE, game, ADDED_STORAGE, createBytes(AMOUNT, 1));
+
+        Assertions.assertEquals(AMOUNT, readDword(game, ADDED_STORAGE));
+        Assertions.assertEquals(0, readDword(game, REFUSING_VALUE));
     }
 
     @Test
@@ -435,6 +465,17 @@ final class GameMemoryWriteTest {
         checkRefusal(ClassicMemoryRefusal.GAME_NOT_WRITABLE, MINERALS, game, MINERALS, createBytes(AMOUNT));
 
         Assertions.assertEquals(hash, computeHash(game));
+    }
+
+    @Test
+    void a_write_of_the_replay_flag_keeps_a_live_game_writable(@NotNull InstallationTestResources resources) throws IOException {
+        Game game = RunningGameScenario.startLiveGame(resources.getGameData()).getGame();
+
+        game.writeMemory(ClassicReplayFlagRegion.BASE, createBytes(1));
+        game.writeMemory(MINERALS, createBytes(AMOUNT));
+
+        Assertions.assertTrue(game.isReplayPlayback());
+        Assertions.assertEquals(AMOUNT, readDword(game, MINERALS));
     }
 
     @Test

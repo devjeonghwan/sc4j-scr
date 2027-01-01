@@ -229,24 +229,6 @@ final class MusicTest {
     }
 
     @Test
-    void get_game_track_should_choose_first_game_track() {
-        // Outside campaigns: the race's first track plus the rotation.
-        Assertions.assertEquals(1, Music.getGameTrack(0, 0, 0));
-        Assertions.assertEquals(8, Music.getGameTrack(1, 0, 3));
-        Assertions.assertEquals(10, Music.getGameTrack(2, 0, 1));
-
-        // StarCraft campaign: (mission - first mission of the race) % 3.
-        Assertions.assertEquals(5, Music.getGameTrack(1, 1, 0));
-        Assertions.assertEquals(7, Music.getGameTrack(1, 3, 0));
-        Assertions.assertEquals(1, Music.getGameTrack(0, 15, 0));
-
-        // Brood War: a cycle position of 0 plays the fourth track.
-        Assertions.assertEquals(12, Music.getGameTrack(2, 32, 0));
-        Assertions.assertEquals(10, Music.getGameTrack(2, 33, 0));
-        Assertions.assertEquals(8, Music.getGameTrack(1, 40, 0));
-    }
-
-    @Test
     @RequiresInstallation
     void play_should_start_title_silent_when_saved_music_is_off() throws IOException, SettingValuesException {
         SettingValues disabled = SettingValues.ofDefaults(ScrOptions.SCHEMA);

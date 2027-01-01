@@ -79,7 +79,6 @@ final class ConsolePainter {
     private final @NotNull GameScreenFactory screens;
 
     private final @NotNull ChatPrompt chatPrompt;
-    private final @NotNull LocalInput localInput;
     private final @NotNull ClientInput input;
     private final @NotNull InterfaceCapture capture;
     private final @NotNull WindowCursor cursor;
@@ -101,8 +100,7 @@ final class ConsolePainter {
      * @param plugins      draws the additions of the game's plugins
      * @param developerHud draws the debug overlay
      * @param screens      lays out the game screen
-     * @param chatPrompt   the typed line
-     * @param localInput   the input state of the game, whose chat mode hides the prompt of a mode
+     * @param chatPrompt   the typed line, whose chat mode hides the prompt of a mode
      * @param input        the input of the client, which follows the element under the pointer
      * @param capture      the running drag, which a focus loss of the window ends
      * @param cursor       the cursor of the window
@@ -110,7 +108,7 @@ final class ConsolePainter {
     ConsolePainter(@NotNull SceneClient client, @NotNull ClientGames games, @NotNull ClientContextSource contexts, @NotNull AssetWarnings warnings,
                    @NotNull WorldGraphics graphics, @NotNull ViewGeometry geometry, @NotNull PluginOverlay plugins,
                    @NotNull DeveloperHud developerHud, @NotNull GameScreenFactory screens, @NotNull ChatPrompt chatPrompt,
-                   @NotNull LocalInput localInput, @NotNull ClientInput input, @NotNull InterfaceCapture capture, @NotNull WindowCursor cursor) {
+                   @NotNull ClientInput input, @NotNull InterfaceCapture capture, @NotNull WindowCursor cursor) {
         this.client   = client;
         this.games    = games;
         this.contexts = contexts;
@@ -123,7 +121,6 @@ final class ConsolePainter {
         this.screens      = screens;
 
         this.chatPrompt = chatPrompt;
-        this.localInput = localInput;
         this.input      = input;
         this.capture    = capture;
         this.cursor     = cursor;
@@ -352,7 +349,7 @@ final class ConsolePainter {
         EditText line = this.chatPrompt.getText();
         String modePrompt = this.findModePromptKey();
 
-        if (line == null && this.localInput.getChatMode() == 0 && modePrompt != null && this.games.requireSession().isLive()) {
+        if (line == null && this.chatPrompt.getMode() == ChatPrompt.MODE_CLOSED && modePrompt != null && this.games.requireSession().isLive()) {
             // Targeting / placement: the text-box dialog's status control 6, shown while the chat box is closed.
             try {
                 this.games.requireConsoleView().drawModePrompt(modePrompt);

@@ -78,7 +78,7 @@ final class GameExit {
         ClientContext context = this.contexts.find();
 
         // Every way back to the menus ends the game; a game that ended without its score (a stop, a fatal box) still writes its replay once.
-        this.replayWriter.saveAtEnd(this.games.findSession());
+        this.replayWriter.endRecording(this.games.findSession(), context == null ? null : context.getLastReplayHeader());
 
         this.games.closeMenus();
 

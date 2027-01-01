@@ -18,6 +18,7 @@ import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteImage;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpritePool;
+import org.fogofwarlabs.sc4j.scr.game.terrain.GameMap;
 import org.fogofwarlabs.sc4j.scr.game.unit.*;
 import org.fogofwarlabs.sc4j.scr.game.visibility.LocalVision;
 import org.fogofwarlabs.sc4j.scr.render.OverlayPass;
@@ -323,7 +324,8 @@ public final class WorldSceneExtraction {
             // Collects the rows from the camera's top tile row and the view height in map pixels.
             int cameraRow = Math.floorDiv((int) Math.floor(renderer.getCameraY()), TerrainTileset.TILE_SIZE);
             int viewHeight = (int) Math.ceil(renderer.getViewHeight() / renderer.getScale());
-            int spriteCount = this.drawOrder.collect(sprites, cameraRow, viewHeight, gameView.getMap().getHeight(), vision);
+            int spriteCount = this.drawOrder.collect(sprites, cameraRow, viewHeight, gameView.getMap().getHeight(), vision,
+                                                     gameView.getDrawnSpriteRows());
 
             for (int orderIndex = 0; orderIndex < spriteCount; orderIndex++) {
                 Sprite sprite = sprites.getSprite(this.drawOrder.getPoolIndex(orderIndex));
@@ -463,7 +465,10 @@ public final class WorldSceneExtraction {
 
         if (gameView.getMap().hasTileFlags()) {
             // A replay that reveals the entire map shows every tile as seen; an observer takes the observer fog table.
-            IntUnaryOperator tileFlags = vision.isReplayOrObserver() && vision.isRevealed() ? REVEALED_TILE_FLAGS : gameView.getMap()::getTileFlags;
+            GameMap map = gameView.getMap();
+            IntUnaryOperator tileFlags = vision.isReplayOrObserver() && vision.isRevealed()
+                                         ? REVEALED_TILE_FLAGS
+                                         : tileIndex -> map.getTileFlags(gameView.getMapTileIndex(tileIndex));
 
             int visibleLevel = gameView.getGameContext().getVisibleFogLevel();
             int exploredLevel = getExploredFogLevel(visibleLevel, gameView.findExploredFogLevel());

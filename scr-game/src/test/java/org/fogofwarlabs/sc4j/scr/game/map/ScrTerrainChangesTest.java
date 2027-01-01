@@ -14,11 +14,7 @@ import org.fogofwarlabs.sc4j.scr.game.sprite.Sprite;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.terrain.*;
-import org.fogofwarlabs.sc4j.scr.game.test.GameResourcesExtension;
-import org.fogofwarlabs.sc4j.scr.game.test.InstallationTestResources;
-import org.fogofwarlabs.sc4j.scr.game.test.LiveMapGameScenario;
-import org.fogofwarlabs.sc4j.scr.game.test.RunningGameScenario;
-import org.fogofwarlabs.sc4j.scr.game.test.SystemSnapshotScenario;
+import org.fogofwarlabs.sc4j.scr.game.test.*;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
 import org.jetbrains.annotations.NotNull;
@@ -328,6 +324,29 @@ final class ScrTerrainChangesTest {
         apply(runtime, changes);
 
         Assertions.assertSame(contours, game.getPathSystem().requireTerrainContours(), "the changes are applied once");
+    }
+
+    @Test
+    void set_tile_should_take_positions_of_the_changed_map_size(@NotNull InstallationTestResources resources) throws IOException {
+        ReplayRuntime runtime = start(resources.getGameData(), createLive());
+        Game game = runtime.getGame();
+        GameMap map = game.getMap();
+        ScrTerrainChanges changes = new ScrTerrainChanges(game);
+        int unwalkableTile = findUnwalkableTile(game);
+        int width = map.getWidth() - 1;
+
+        changes.setTile(0, 0, unwalkableTile);
+        map.setSize(width, GameMap.MAXIMUM_DIMENSION * 2);
+        changes.setTile(1, 1, unwalkableTile);
+
+        Assertions.assertThrows(IndexOutOfBoundsException.class,
+                                () -> changes.setTile(0, GameMap.MAXIMUM_TILE_COUNT / width + 1, unwalkableTile));
+
+        apply(runtime, changes);
+
+        Assertions.assertFalse(changes.hasChanges());
+        Assertions.assertEquals(unwalkableTile, map.getTerrainTileId(0));
+        Assertions.assertEquals(unwalkableTile, map.getTerrainTileId(width + 1));
     }
 
     @Test

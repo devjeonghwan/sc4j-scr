@@ -7,8 +7,8 @@ import org.fogofwarlabs.sc4j.engine.trigger.TriggerSystem;
 import org.fogofwarlabs.sc4j.scr.core.GameSettings;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkSection;
-import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplaySettings;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerDeparture;
+import org.fogofwarlabs.sc4j.scr.game.player.PlayerScores;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.presentation.MessageLines;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayFrameRunner;
@@ -60,6 +60,44 @@ public final class ScrTriggerSystem implements TriggerSystem, TickPhase {
          * @param amount        the action DWORD
          */
         void setExtendedDeaths(int playerOperand, int unitOperand, int modifier, int amount);
+
+        /**
+         * Sets the masked bits of a DWORD selected by already encoded operands: reads the DWORD, applies the modifier to its masked bits and the
+         * masked amount and stores the result with the unmasked bits it read.
+         *
+         * @param playerOperand the encoded address index, not a player selector
+         * @param unitOperand   the unsigned unit WORD
+         * @param modifier      the encoded action modifier
+         * @param amount        the action DWORD
+         * @param mask          the mask
+         */
+        default void setMaskedExtendedDeaths(int playerOperand, int unitOperand, int modifier, int amount, int mask) {
+            int previous = this.readExtendedDeaths(playerOperand, unitOperand);
+
+            this.setExtendedDeaths(playerOperand, unitOperand, TriggerModifiers.SET_TO, PlayerScores.modifyMasked(previous, modifier, amount, mask));
+        }
+
+        /**
+         * Reads a DWORD that the trigger system uses itself, not as a Deaths condition: the read does not count as the last trigger read.
+         *
+         * @param playerOperand the encoded address index, not a player selector
+         * @param unitOperand   the unsigned unit WORD
+         * @return all bits of the selected DWORD
+         */
+        default int readTriggerState(int playerOperand, int unitOperand) {
+            return this.readExtendedDeaths(playerOperand, unitOperand);
+        }
+
+        /**
+         * Stores a DWORD that the trigger system uses itself, not as a Set Deaths action: the write does not count as the last trigger write.
+         *
+         * @param playerOperand the encoded address index, not a player selector
+         * @param unitOperand   the unsigned unit WORD
+         * @param value         the DWORD
+         */
+        default void writeTriggerState(int playerOperand, int unitOperand, int value) {
+            this.setExtendedDeaths(playerOperand, unitOperand, TriggerModifiers.SET_TO, value);
+        }
     }
 
     /**
@@ -157,7 +195,6 @@ public final class ScrTriggerSystem implements TriggerSystem, TickPhase {
             updateVictoryCountdown(context);
         }
 
-        context.replayObservation = replayMode != 0;
         context.world             = world;
         context.instructionLimit  = instructionLimit;
         context.waitFrameDuration = frameDuration;
@@ -228,8 +265,10 @@ public final class ScrTriggerSystem implements TriggerSystem, TickPhase {
         context.passRunning = true;
 
         try {
-            for (int player = context.getNextActivePlayer(ScrTriggerContext.WALK_START); player < PlayerTable.PLAYABLE_PLAYER_SLOTS;
-                 player = context.getNextActivePlayer(player)) {
+            for (int position = context.getNextWalkPosition(ScrTriggerContext.WALK_START); position < PlayerTable.PLAYABLE_PLAYER_SLOTS;
+                 position = context.getNextWalkPosition(position)) {
+                int player = context.getWalkPlayer(position);
+
                 context.currentPlayer            = player;
                 context.currentPlayerInitialized = true;
 
@@ -335,7 +374,7 @@ public final class ScrTriggerSystem implements TriggerSystem, TickPhase {
             return;
         }
 
-        int localPlayer = context.localPlayer;
+        int localPlayer = context.getLocalPlayer();
 
         if (localPlayer < 0 || localPlayer >= PlayerTable.PLAYABLE_PLAYER_SLOTS) {
             for (int player = 0; player < PlayerTable.PLAYABLE_PLAYER_SLOTS; player++) {
@@ -373,8 +412,10 @@ public final class ScrTriggerSystem implements TriggerSystem, TickPhase {
     private static void propagateResults(@NotNull ScrTriggerContext context, @Nullable Game world, int instructionLimit) {
         boolean winner = false;
 
-        for (int player = context.getNextActivePlayer(ScrTriggerContext.WALK_START); player < PlayerTable.PLAYABLE_PLAYER_SLOTS;
-             player = context.getNextActivePlayer(player)) {
+        for (int position = context.getNextWalkPosition(ScrTriggerContext.WALK_START); position < PlayerTable.PLAYABLE_PLAYER_SLOTS;
+             position = context.getNextWalkPosition(position)) {
+            int player = context.getWalkPlayer(position);
+
             if (context.getPlayerResult(player) >= TriggerPlayerResults.VICTORY) {
                 winner = true;
 
@@ -383,8 +424,10 @@ public final class ScrTriggerSystem implements TriggerSystem, TickPhase {
         }
 
         if (winner) {
-            for (int player = context.getNextActivePlayer(ScrTriggerContext.WALK_START); player < PlayerTable.PLAYABLE_PLAYER_SLOTS;
-                 player = context.getNextActivePlayer(player)) {
+            for (int position = context.getNextWalkPosition(ScrTriggerContext.WALK_START); position < PlayerTable.PLAYABLE_PLAYER_SLOTS;
+                 position = context.getNextWalkPosition(position)) {
+                int player = context.getWalkPlayer(position);
+
                 if (context.getPlayerResult(player) != TriggerPlayerResults.NONE) {
                     continue;
                 }
@@ -454,13 +497,7 @@ public final class ScrTriggerSystem implements TriggerSystem, TickPhase {
                     continue;
                 }
 
-                ClassicTriggerMirror mirror = context.extendedDeathsMode != 0 ? ClassicTriggerWalkUtils.getMirror(context) : null;
-
-                if (mirror != null) {
-                    mirror.releaseList(player, (ClassicAddressSpace) ExtendedDeathsUtils.getExtendedDeathsOperations(context));
-                }
-
-                context.clearPlayerRecords(player);
+                context.discardPlayerTriggers(player);
             }
         }
     }
@@ -638,7 +675,7 @@ public final class ScrTriggerSystem implements TriggerSystem, TickPhase {
             return;
         }
 
-        if (settings instanceof ReplaySettings replay && replay.getTeamsEnabled() != 0) {
+        if (world.isTeamGame()) {
             world.getInterfaceLink().getMessageLines().markUnrepresentedWrite("the team elimination message");
 
             return;

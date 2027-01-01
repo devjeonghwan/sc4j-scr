@@ -8,9 +8,9 @@ import org.jetbrains.annotations.NotNull;
 import java.util.function.BooleanSupplier;
 
 /**
- * Holds the position of the client's pointer in framebuffer pixels and determines how it depends on the pointer of the window. In a run with an
- * input script or a control port the client also uses its pointer while the window's pointer is outside the window or the window has no input
- * focus. A hidden run and a controlled run neither confine nor move the window's pointer.
+ * Holds the client's pointer ({@link MousePointer}) and determines how it depends on the pointer of the window. In a run with an input script or a
+ * control port the client also uses its pointer while the window's pointer is outside the window or the window has no input focus. A hidden run and
+ * a controlled run neither confine nor move the window's pointer.
  */
 final class WindowPointer implements CameraPanDrag.Pointer {
     private final boolean hidden;
@@ -19,12 +19,7 @@ final class WindowPointer implements CameraPanDrag.Pointer {
     private final @NotNull BooleanSupplier inputScripted;
     private final @NotNull BooleanSupplier clipAllowed;
 
-    private float x;
-    private float y;
-    /**
-     * Whether the window or an input script reported a position.
-     */
-    private boolean known;
+    private final @NotNull MousePointer mouse;
 
     /**
      * Creates a {@link WindowPointer} instance at {@code 0, 0} without a reported position.
@@ -41,25 +36,32 @@ final class WindowPointer implements CameraPanDrag.Pointer {
         this.inputScripted = inputScripted;
         this.clipAllowed   = clipAllowed;
 
-        this.x     = 0;
-        this.y     = 0;
-        this.known = false;
+        this.mouse = new MousePointer();
+    }
+
+    /**
+     * @return the stored position, the position of the pointer device and the mouse button WORD
+     */
+    @NotNull MousePointer getMouse() {
+        return this.mouse;
     }
 
     /**
      * @return the pointer column in framebuffer pixels
+     * @implSpec The stored column ({@link MousePointer#getX()}).
      */
     @Override
     public float getX() {
-        return this.x;
+        return this.mouse.getX();
     }
 
     /**
      * @return the pointer row in framebuffer pixels
+     * @implSpec The stored row ({@link MousePointer#getY()}).
      */
     @Override
     public float getY() {
-        return this.y;
+        return this.mouse.getY();
     }
 
     /**
@@ -84,27 +86,29 @@ final class WindowPointer implements CameraPanDrag.Pointer {
     }
 
     /**
-     * Sets the reported position of the pointer.
+     * Sets the position that the window or an input script reported ({@link MousePointer#move}).
      *
      * @param x the framebuffer column
      * @param y the framebuffer row
      */
     void setPosition(float x, float y) {
-        this.x     = x;
-        this.y     = y;
-        this.known = true;
+        this.mouse.move(x, y);
+    }
+
+    private static boolean isWithin(float x, float y, int width, int height) {
+        return x >= 0 && y >= 0 && x < width && y < height;
     }
 
 
     /**
-     * Tests whether the position lies in an area at {@code 0, 0}.
+     * Tests whether the stored position lies in an area at {@code 0, 0}.
      *
      * @param width  the width of the area in pixels
      * @param height the height of the area in pixels
      * @return {@code true} if the position lies in the area, {@code false} otherwise
      */
     boolean isWithin(int width, int height) {
-        return this.x >= 0 && this.y >= 0 && this.x < width && this.y < height;
+        return isWithin(this.mouse.getX(), this.mouse.getY(), width, height);
     }
 
     /**
@@ -113,22 +117,23 @@ final class WindowPointer implements CameraPanDrag.Pointer {
      * @param window the window
      * @param width  the width of the client area in pixels
      * @param height the height of the client area in pixels
-     * @return {@code true} if the position lies in the client area and the window's pointer is inside the window or the client's pointer does not depend on it, {@code false} otherwise
+     * @return {@code true} if the stored position lies in the client area and the window's pointer is inside the window or the client's pointer does not depend on it, {@code false} otherwise
      */
     boolean isInside(@NotNull HostWindow window, int width, int height) {
         return (this.isInputDriven() || window.isPointerInside()) && this.isWithin(width, height);
     }
 
     /**
-     * Tests whether the pointer scrolls the view at the edges of the window.
+     * Tests whether the pointer device scrolls the view at the edges of the window.
      *
      * @param windowFocused {@code true} if the window has the input focus, {@code false} otherwise
      * @param width         the width of the client area in pixels
      * @param height        the height of the client area in pixels
-     * @return {@code true} if a reported position lies in the client area and the window has the focus or the client's pointer does not depend on it, {@code false} otherwise
+     * @return {@code true} if a reported position of the device lies in the client area and the window has the focus or the client's pointer does not depend on it, {@code false} otherwise
      */
     boolean isScrolling(boolean windowFocused, int width, int height) {
-        return this.known && (this.isInputDriven() || windowFocused) && this.isWithin(width, height);
+        return this.mouse.isKnown() && (this.isInputDriven() || windowFocused) &&
+               isWithin(this.mouse.getDeviceX(), this.mouse.getDeviceY(), width, height);
     }
 
     /**

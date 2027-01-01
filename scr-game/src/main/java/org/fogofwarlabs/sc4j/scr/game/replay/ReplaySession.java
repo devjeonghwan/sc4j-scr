@@ -270,6 +270,11 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
     private @Nullable IntSupplier startupTurnCommandCount;
 
     /**
+     * Whether the session's commands come from the replay's blocks; a live game's session supplies its own.
+     */
+    private final boolean replayCommands;
+
+    /**
      * The local player's sent turns on their way back during replay playback, or {@code null} in a live game, whose
      * session exchanges the turns.
      */
@@ -345,7 +350,9 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
         this.blockEnd     = 0;
         this.blockPending = false;
 
-        this.savePoints     = game.isReplayPlayback() ? replay.getSavePoints() : List.of();
+        this.replayCommands = game.isReplayPlayback();
+
+        this.savePoints     = this.replayCommands ? replay.getSavePoints() : List.of();
         this.saveHandler    = null;
         this.savePointIndex = 0;
 
@@ -357,7 +364,7 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
         this.startupTurnCommandCount = null;
 
         // A live game's session supplies its own outgoing turn and turn limits; replay playback starts single-player ones.
-        OutgoingTurnBuffer outgoingTurn = game.isReplayPlayback() ? new OutgoingTurnBuffer(LiveGame.MAXIMUM_TURN_BYTES) : null;
+        OutgoingTurnBuffer outgoingTurn = this.replayCommands ? new OutgoingTurnBuffer(LiveGame.MAXIMUM_TURN_BYTES) : null;
         LoopbackTurns loopbackTurns = outgoingTurn == null ? null : new LoopbackTurns(outgoingTurn);
 
         this.loopbackTurns    = loopbackTurns;
@@ -875,8 +882,8 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
 
     /**
      * Configures the replay's speed as the replay start and a Replay Speed command do: the speed setting, the factor and the
-     * mode rebuild the speed configuration ({@link GameSpeed#configure}), and the speed setting becomes the game speed
-     * option that trigger Waits count down with ({@link ReplayFrameRunner#setGameSpeedOption}).
+     * mode rebuild the speed configuration ({@link GameSpeed#configure}), the speed setting becomes the game speed
+     * option that trigger Waits count down with ({@link ReplayFrameRunner#setGameSpeedOption}), and the local interface refreshes its display.
      *
      * @param speed  the speed setting
      * @param factor the DWORD factor
@@ -886,6 +893,7 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
     public void configureSpeed(int speed, int factor, int mode) {
         this.timing.configure(speed, factor, mode);
         this.frameRunner.setGameSpeedOption(speed);
+        this.game.getInterfaceLink().requestDisplayRefresh();
     }
 
     /**
@@ -965,13 +973,16 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
      * Runs the turn step and the commands of the running game loop: takes the turn-wait budget, selects the due commands, saves at the save
      * points before the next due command ({@link #setSaveHandler}), runs the startup turn step in the first loop, the due commands with the saves
      * at the save points of the frame and the loop's turn step, then the commands-executed call.
+     * <p>
+     * A turn step makes the local player the active one after the commands, also when no command is due, as a recorded frame does.
      */
     private void runTurnStep() {
         int currentFrame = this.game.getCurrentFrame();
         boolean turnStep = this.timing.takeFrameBudget();
+        boolean commandsProcessed = turnStep;
 
-        if (this.game.isReplayPlayback()) {
-            this.selectReplayBlock(currentFrame);
+        if (this.replayCommands) {
+            commandsProcessed |= this.selectReplayBlock(currentFrame);
         } else if (turnStep) {
             this.selectLiveCommands(currentFrame);
         } else {
@@ -989,12 +1000,20 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
             this.startupTurnPending = false;
 
             this.runDueCommands(Math.min(startupEnd, this.dueCommands.size()));
+
+            this.restoreActivePlayers();
+
             this.exchangeLoopbackTurn();
             this.game.incrementTurnCount();
             this.updateSyncRecord();
         }
 
         this.runDueCommands(this.dueCommands.size());
+
+        if (commandsProcessed) {
+            this.restoreActivePlayers();
+        }
+
         this.saveAtSavePoints(Integer.MAX_VALUE);
 
         this.commandIndex = this.dueEnd;
@@ -1011,6 +1030,14 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
         if (executed != null) {
             executed.run();
         }
+    }
+
+    /**
+     * Makes the local player the active one after the commands of a turn, in the player IDs of the local machine and in those of the session.
+     */
+    private void restoreActivePlayers() {
+        this.game.getInterfaceLink().getLocalPlayerIds().restoreActive();
+        this.frameRunner.getTriggerContext().getSessionPlayerIds().restoreActive();
     }
 
     /**
@@ -1243,10 +1270,11 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
      * loading one runs from the buffer image.
      *
      * @param currentFrame the frame counter
+     * @return {@code true} if a loaded frame runs, {@code false} otherwise
      */
-    private void selectReplayBlock(int currentFrame) {
+    private boolean selectReplayBlock(int currentFrame) {
         if (this.blockFrame > currentFrame) {
-            return;
+            return false;
         }
 
         try {
@@ -1261,18 +1289,18 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
                 this.loadedCommands.clear();
 
                 if (!this.blockPending) {
-                    return;
+                    return false;
                 }
 
                 this.blockEnd = this.commandIndex + this.commandBuffer.getCount();
 
                 if (this.blockFrame > currentFrame) {
-                    return;
+                    return false;
                 }
             }
 
             if (!this.blockPending) {
-                return;
+                return false;
             }
 
             this.blockPending = false;
@@ -1280,6 +1308,8 @@ public final class ReplaySession implements PlaybackInputs, ReplayEnd, TickListe
             this.commandBuffer.run(this.blockFrame, this.dueCommands);
             this.dueIndex = 0;
             this.dueEnd   = this.blockEnd;
+
+            return true;
         } finally {
             this.commandBuffer.release();
         }

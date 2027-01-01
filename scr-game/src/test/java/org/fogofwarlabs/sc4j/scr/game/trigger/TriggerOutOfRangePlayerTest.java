@@ -134,10 +134,10 @@ final class TriggerOutOfRangePlayerTest {
 
         context.writeCurrentPlayerDword(OUT_OF_RANGE_PLAYER);
 
-        int first = TriggerPlayersUtils.getNextSelectedPlayer(context, TriggerPlayerSelectors.FOES, ScrTriggerContext.WALK_START);
+        int first = TriggerPlayersUtils.getNextSelectedPosition(context, TriggerPlayerSelectors.FOES, ScrTriggerContext.WALK_START);
 
         Assertions.assertEquals(0, first, "Switch byte 24 is 0: player 0 is a foe.");
-        Assertions.assertEquals(PlayerTable.PLAYER_SLOTS, TriggerPlayersUtils.getNextSelectedPlayer(context, TriggerPlayerSelectors.FOES, first),
+        Assertions.assertEquals(PlayerTable.PLAYER_SLOTS, TriggerPlayersUtils.getNextSelectedPosition(context, TriggerPlayerSelectors.FOES, first),
                                 "Switch byte 25 is 1: player 1 is not.");
     }
 

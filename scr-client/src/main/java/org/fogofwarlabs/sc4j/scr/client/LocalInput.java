@@ -4,7 +4,7 @@ import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.engine.app.SceneClient;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
-import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
+import org.fogofwarlabs.sc4j.engine.simulation.StatePart;
 import org.fogofwarlabs.sc4j.scr.client.ui.console.ConsoleLayout;
 import org.fogofwarlabs.sc4j.scr.client.ui.console.ConsoleModel;
 import org.fogofwarlabs.sc4j.scr.client.ui.console.ConsoleView;
@@ -20,16 +20,12 @@ import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalView;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Keeps the input state of the client that the interface of the running game reads and writes: the held mouse buttons, the native key states, the
- * chat mode and the supplied mouse position. The state is supplied before each frame, and the writes of the game are applied to the client. The
- * mouse buttons and the key states stay over a change of the game.
+ * Supplies the input state of the client to the interface of the running game and applies the writes of the game to the client: the position and the
+ * mouse button WORD of the pointer ({@link MousePointer}), the chat mode ({@link ChatPrompt#getMode()}), the native key states, the glue palette and
+ * the displayed button set. The state is supplied before each frame. The mouse buttons and the key states stay over a change of the game.
  */
-final class LocalInput {
+final class LocalInput implements StatePart {
     private static final @NotNull Logger LOGGER = Logger.of(LocalInput.class);
-
-    private static final int LEFT_MOUSE_BUTTON_MASK = 0x02;
-    private static final int RIGHT_MOUSE_BUTTON_MASK = 0x08;
-    private static final int MIDDLE_MOUSE_BUTTON_MASK = 0x20;
 
     /**
      * The native key state of a held key.
@@ -61,20 +57,10 @@ final class LocalInput {
     private final @NotNull ChatPrompt chatPrompt;
 
     /**
-     * The supplied mouse button word.
-     */
-    private int mouseButtons;
-    /**
-     * The mouse position supplied for the frame, in game-surface pixels.
+     * The mouse position supplied for the frame or written by the simulation, in game-surface pixels.
      */
     private int suppliedMouseX;
     private int suppliedMouseY;
-
-    /**
-     * The supplied chat mode.
-     */
-    private int chatMode;
-    private boolean chatOpen;
 
     /**
      * The native key states of the virtual keys.
@@ -82,15 +68,15 @@ final class LocalInput {
     private final byte @NotNull [] keyStates;
 
     /**
-     * Creates a {@link LocalInput} instance without held buttons and keys.
+     * Creates a {@link LocalInput} instance without held keys.
      *
      * @param client       the engine client, which holds the keys and the window
      * @param games        the client's loaded game, whose interface reads and writes the state
      * @param geometry     the geometry of the window
      * @param pointer      the client's pointer
-     * @param pendingInput routes the pointer moves that the game writes
+     * @param pendingInput routes the pointer moves of the client
      * @param glueState    the menus, which hold the glue palette
-     * @param chatPrompt   the typed line, whose opening and close set the chat mode
+     * @param chatPrompt   the typed line, which holds the chat mode
      */
     LocalInput(@NotNull SceneClient client, @NotNull ClientGames games, @NotNull ViewGeometry geometry, @NotNull WindowPointer pointer,
                @NotNull PendingInput pendingInput, @NotNull GlueState glueState, @NotNull ChatPrompt chatPrompt) {
@@ -102,49 +88,12 @@ final class LocalInput {
         this.glueState    = glueState;
         this.chatPrompt   = chatPrompt;
 
-        this.mouseButtons   = 0;
         this.suppliedMouseX = 0;
         this.suppliedMouseY = 0;
-
-        this.chatMode = 0;
-        this.chatOpen = false;
 
         this.keyStates = new byte[LocalKeyStates.SIZE];
     }
 
-    /**
-     * @return the chat mode that the interface of the game reads, {@code 0} while the chat is closed
-     */
-    int getChatMode() {
-        return this.chatMode;
-    }
-
-
-    /**
-     * Records the held-button bits of a window button.
-     *
-     * @param event the button event
-     */
-    void recordButton(@NotNull InputEvent event) {
-        PointerButton button = event.findButton();
-
-        if (button == null) {
-            return;
-        }
-
-        int mask = switch (button) {
-            case LEFT -> LEFT_MOUSE_BUTTON_MASK;
-            case RIGHT -> RIGHT_MOUSE_BUTTON_MASK;
-            case MIDDLE -> MIDDLE_MOUSE_BUTTON_MASK;
-            default -> 0;
-        };
-
-        if (event.getType() == InputEvent.Type.BUTTON_PRESSED) {
-            this.mouseButtons |= mask;
-        } else {
-            this.mouseButtons &= ~mask;
-        }
-    }
 
     /**
      * Records the native key state of a key press or release.
@@ -157,14 +106,6 @@ final class LocalInput {
         if (virtualKey >= 0 && virtualKey < LocalKeyStates.SIZE) {
             this.keyStates[virtualKey] = event.getType() == InputEvent.Type.KEY_PRESSED ? KEY_DOWN : KEY_UP;
         }
-    }
-
-    /**
-     * Closes the chat of the supplied state for a new game.
-     */
-    void resetChatMode() {
-        this.chatMode = 0;
-        this.chatOpen = false;
     }
 
     /**
@@ -197,9 +138,11 @@ final class LocalInput {
 
     /**
      * Supplies camera geometry, interface pointer coordinates and the displayed local-interface state to the running game.
+     * <p>
+     * A mouse position the simulation wrote is supplied as it was written until the next event of the pointer device
+     * ({@link MousePointer#isWritten()}).
      */
     void supplyView() {
-        ConsoleModel model = this.games.findConsoleModel();
         ConsoleView console = this.games.findConsoleView();
 
         if (!this.games.isLoaded()) {
@@ -212,36 +155,41 @@ final class LocalInput {
         int viewX = camera.getGameScreenMapX();
         int viewY = camera.getGameScreenMapY();
 
-        boolean gameScreenKnown = (console != null && console.getLayout() != null) || !camera.isNativeZoom();
-        int mouseX = gameScreenKnown ? camera.screenToGameScreenX(this.pointer.getX()) : (int) Math.floor(this.pointer.getX());
-        int mouseY = gameScreenKnown ? camera.screenToGameScreenY(this.pointer.getY()) : (int) Math.floor(this.pointer.getY());
+        if (!this.pointer.getMouse().isWritten()) {
+            boolean gameScreenKnown = (console != null && console.getLayout() != null) || !camera.isNativeZoom();
 
-        this.suppliedMouseX = mouseX;
-        this.suppliedMouseY = mouseY;
+            this.suppliedMouseX = gameScreenKnown ? camera.screenToGameScreenX(this.pointer.getX()) : (int) Math.floor(this.pointer.getX());
+            this.suppliedMouseY = gameScreenKnown ? camera.screenToGameScreenY(this.pointer.getY()) : (int) Math.floor(this.pointer.getY());
+        }
 
         LocalView localView = this.games.requireSession().getPresentation().getInterfaceLink().getLocalView();
         GameViewport viewport = this.geometry.getViewport();
         int screenHeight = viewport.getViewTileHeight(camera.getZoom());
         int playViewRows = this.games.isPlayViewFullHeight() ? screenHeight : LocalView.calculatePlayViewRows(screenHeight);
 
-        localView.setView(viewX, viewY, mouseX, mouseY);
+        localView.setView(viewX, viewY, this.suppliedMouseX, this.suppliedMouseY);
 
         // The game screen size at the current zoom, which the single-player Center View scroll target also reads (presentTriggerEvent), and the
         // play view rows the Center View centers in, the whole height while the console covers none.
         localView.setScreenGeometry(viewport.getViewTileWidth(camera.getZoom()), screenHeight, playViewRows,
                                     Math.round(camera.getMaximumScreenX()), Math.round(camera.getMaximumScreenY()));
 
-        boolean open = this.chatPrompt.isOpen();
+        this.supplyLocalInterface();
+    }
 
-        if (open != this.chatOpen) {
-            this.chatOpen = open;
-            this.chatMode = this.chatPrompt.getMode();
+    /**
+     * Supplies the mouse button WORD, the chat mode, the glue palette and the displayed button set to the running game.
+     */
+    void supplyLocalInterface() {
+        if (!this.games.isLoaded()) {
+            return;
         }
 
+        ConsoleModel model = this.games.findConsoleModel();
         LocalInterfaceState local = this.games.requireSession().getPresentation().getInterfaceLink().getLocalInterface();
 
-        local.setMouseButtons(this.mouseButtons);
-        local.setChatMode(this.chatMode);
+        local.setMouseButtons(this.pointer.getMouse().getButtons());
+        local.setChatMode(this.chatPrompt.getMode());
         local.setGluePalette(this.glueState.getGluePalette());
         local.setDisplayedButtonSet(model == null ? ButtonSetTable.NO_SET : model.getCommandCard().getDisplayedSet());
     }
@@ -281,8 +229,8 @@ final class LocalInput {
     void applyInterfaceWrite(int mouseButtons, int chatMode, int gluePalette, int displayedButtonSet) {
         ConsoleModel model = this.games.findConsoleModel();
 
-        this.mouseButtons = mouseButtons;
-        this.chatMode     = chatMode;
+        this.pointer.getMouse().setButtons(mouseButtons);
+        this.chatPrompt.setMode(chatMode);
         this.glueState.setGluePalette(gluePalette);
 
         if (model != null) {
@@ -293,8 +241,8 @@ final class LocalInput {
     /**
      * Moves the local view after a write of the simulation to it.
      * <p>
-     * Moves the play view camera to the written screen position and, when the written mouse position differs from the supplied one, the pointer
-     * through the current layout.
+     * Moves the play view camera to the written screen position and stores a written mouse position that differs from the supplied one
+     * ({@link #storeMouse}).
      *
      * @param screenX the horizontal screen position
      * @param screenY the vertical screen position
@@ -307,15 +255,39 @@ final class LocalInput {
         GameScreenCamera.ofPlayView(this.games.requireSession().getCamera(), this.geometry.getViewport()).moveTo(screenX, screenY);
 
         if (mouseX != this.suppliedMouseX || mouseY != this.suppliedMouseY) {
-            this.moveMouse(mouseX, mouseY);
+            this.storeMouse(mouseX, mouseY);
         }
     }
 
     /**
-     * Routes written surface coordinates through the current layout and moves the focused visible window pointer.
+     * Stores a written mouse position as the client's pointer ({@link MousePointer#store}); the pointer of the window stays where it is.
      *
-     * @param surfaceX the written surface column
-     * @param surfaceY the written surface row
+     * @param mouseX the written horizontal mouse position, in the pixels {@link #supplyView()} supplies
+     * @param mouseY the written vertical mouse position
+     */
+    private void storeMouse(int mouseX, int mouseY) {
+        ClientCamera camera = this.games.requireSession().getCamera();
+        ConsoleView console = this.games.findConsoleView();
+        ConsoleLayout layout = console == null ? null : console.getLayout();
+        MousePointer mouse = this.pointer.getMouse();
+
+        this.suppliedMouseX = mouseX;
+        this.suppliedMouseY = mouseY;
+
+        if (!camera.isNativeZoom()) {
+            mouse.store(camera.worldToScreenX(camera.getGameScreenMapX() + mouseX), camera.worldToScreenY(camera.getGameScreenMapY() + mouseY));
+        } else if (layout != null) {
+            mouse.store(layout.toScreenX(mouseX), layout.toScreenY(mouseY));
+        } else {
+            mouse.store(mouseX, mouseY);
+        }
+    }
+
+    /**
+     * Moves the client's pointer to surface coordinates through the current layout, and the pointer of the focused visible window with it.
+     *
+     * @param surfaceX the surface column
+     * @param surfaceY the surface row
      */
     void moveMouse(int surfaceX, int surfaceY) {
         ConsoleView console = this.games.findConsoleView();
@@ -323,12 +295,42 @@ final class LocalInput {
         float x = layout != null ? layout.toScreenX(surfaceX) : surfaceX;
         float y = layout != null ? layout.toScreenY(surfaceY) : surfaceY;
 
-        LOGGER.debug(() -> "MOUSE EUD WRITE: surface " + surfaceX + "," + surfaceY + " -> framebuffer " + x + "," + y);
+        LOGGER.debug(() -> "MOUSE MOVE: surface " + surfaceX + "," + surfaceY + " -> framebuffer " + x + "," + y);
 
         this.pendingInput.movePointer(x, y);
 
         if (this.pointer.canConfine(this.client.getDisplay().getWindow().isFocused())) {
             this.geometry.moveWindowPointer(x, y);
         }
+    }
+
+    /**
+     * Saves the current values, between two ticks.
+     * <p>
+     * Saves the written position of the pointer ({@link MousePointer#saveValues()}), the supplied mouse position and the chat mode. The chat mode
+     * is restored if the typed line is open or closed as it was. The key states follow the keyboard and stay as they are.
+     *
+     * @return the saved values
+     */
+    @Override
+    public StatePart.@NotNull SavedValues saveValues() {
+        StatePart.SavedValues position = this.pointer.getMouse().saveValues();
+
+        int savedMouseX = this.suppliedMouseX;
+        int savedMouseY = this.suppliedMouseY;
+
+        boolean savedOpen = this.chatPrompt.isOpen();
+        int savedChatMode = this.chatPrompt.getMode();
+
+        return () -> {
+            position.restore();
+
+            this.suppliedMouseX = savedMouseX;
+            this.suppliedMouseY = savedMouseY;
+
+            if (this.chatPrompt.isOpen() == savedOpen) {
+                this.chatPrompt.setMode(savedChatMode);
+            }
+        };
     }
 }

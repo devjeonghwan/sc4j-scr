@@ -65,7 +65,7 @@ final class ClassicTriggerWalkUtils {
 
             context.notifyTriggerReached(player, recordIndex, link + ClassicTriggerMirror.RECORD_OFFSET);
 
-            if (cache.holds(recordIndex, link)) {
+            if (!space.isRegionHeld() && cache.holds(recordIndex, link)) {
                 // The record that ran at this position from the same link, found without the lookup; the link DWORD after it lies in its region.
                 ClassicRegion region = cache.getRegion(recordIndex);
                 int linkOffset = cache.getLinkOffset(recordIndex);
@@ -78,7 +78,16 @@ final class ClassicTriggerWalkUtils {
                 }
 
                 recordIndex++;
-                link = region.readDword(linkOffset + Integer.BYTES);
+
+                if (space.isRegionHeld()) {
+                    if (!space.readQuietly(link + Integer.BYTES, next)) {
+                        return;
+                    }
+
+                    link = next[0];
+                } else {
+                    link = region.readDword(linkOffset + Integer.BYTES);
+                }
 
                 continue;
             }
@@ -112,9 +121,10 @@ final class ClassicTriggerWalkUtils {
 
             recordIndex++;
 
-            // The link DWORD after the record's own lies in the same region when it fits there (regions do not overlap and
-            // no record runs now), so it is read from that region directly.
-            long nextOffset = region == null ? -1 : (link & DWORD_MASK) + Integer.BYTES - (region.getBase() & DWORD_MASK);
+            // The link DWORD after the record's own lies in the same region when it fits there (the address space holds no region past its size
+            // and no record runs now), so it is read from that region directly.
+            boolean direct = region != null && !space.isRegionHeld() && region.getReach() == region.getSize();
+            long nextOffset = direct ? (link & DWORD_MASK) + Integer.BYTES - (region.getBase() & DWORD_MASK) : -1;
 
             if ((link & ClassicRegion.DWORD_OFFSET_MASK) == 0 && nextOffset >= 0 && nextOffset + Integer.BYTES <= region.getSize()) {
                 link = region.readDword((int) nextOffset);

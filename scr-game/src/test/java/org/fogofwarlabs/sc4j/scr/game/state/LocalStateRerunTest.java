@@ -73,6 +73,8 @@ final class LocalStateRerunTest {
     private static final int CLIENT_WRITE_TICKS = 4;
     private static final int TICK_WRITE_TICKS = 8;
 
+    private static final int WRITTEN_REPLAY_FLAG = 1;
+
     /**
      * The client's values before each frame of the first run, and the client's live values before the restore.
      */
@@ -643,6 +645,24 @@ final class LocalStateRerunTest {
             Assertions.assertEquals(captured, readCyclingColors(colors), "the restored colours");
             Assertions.assertArrayEquals(hashes, scenario.runTicks(RERUN_TICKS), "the state hashes of the run again");
             Assertions.assertEquals(first, read, "the colours after each tick of the run again");
+        });
+    }
+
+    @Test
+    void a_live_game_goes_on_with_a_written_replay_flag_and_a_restore_undoes_it() throws IOException {
+        CampaignMissionScenario.run(ExternalInput.INSTALLATION.getPath(), MISSION, false, (game, live) -> {
+            RerunScenario scenario = startAtCapture(game, live);
+            Game state = live.getGame();
+
+            scenario.capture();
+            state.setReplayFlag(WRITTEN_REPLAY_FLAG);
+            scenario.runTicks(RERUN_TICKS);
+
+            Assertions.assertEquals(WRITTEN_REPLAY_FLAG, state.getReplayFlag());
+
+            restore(scenario);
+
+            Assertions.assertFalse(state.isReplayPlayback());
         });
     }
 

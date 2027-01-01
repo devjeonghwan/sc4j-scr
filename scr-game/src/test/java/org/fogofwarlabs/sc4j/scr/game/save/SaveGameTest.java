@@ -2,6 +2,7 @@ package org.fogofwarlabs.sc4j.scr.game.save;
 
 import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
+import org.fogofwarlabs.sc4j.scr.core.GameSettings;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
@@ -12,6 +13,7 @@ import org.fogofwarlabs.sc4j.scr.game.player.Player;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerRelations;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
+import org.fogofwarlabs.sc4j.scr.game.presentation.MusicRotation;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayRuntime;
 import org.fogofwarlabs.sc4j.scr.game.save.pool.*;
 import org.fogofwarlabs.sc4j.scr.game.save.section.*;
@@ -23,9 +25,11 @@ import org.fogofwarlabs.sc4j.scr.game.sprite.SpritePool;
 import org.fogofwarlabs.sc4j.scr.game.sprite.SpriteSystem;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
+import org.fogofwarlabs.sc4j.scr.game.state.VictoryCondition;
 import org.fogofwarlabs.sc4j.scr.game.test.GameTestResources;
 import org.fogofwarlabs.sc4j.scr.game.test.RunningGameScenario;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.GameStructureView;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.ClassicGameInfoRegion;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitCreationContext;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -34,6 +38,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.file.Files;
@@ -73,6 +78,30 @@ final class SaveGameTest {
 
     private static final int LIVE_LOBBY_SEED = 0x6AB9B92E;
     private static final int HUMAN_ROOM_SLOT = 0;
+
+    /**
+     * The offset of the game options in the game information, and the offsets of two options in them.
+     */
+    private static final int GAME_OPTIONS = 0x6D;
+    private static final int VICTORY_OPTION = 0x08;
+    private static final int TEAMS_OPTION = 0x10;
+    /**
+     * The written options: the offset in the game options and the byte.
+     */
+    private static final int @NotNull [] @NotNull [] WRITTEN_OPTIONS = {{0x04, 0x7F},
+                                                                        {VICTORY_OPTION, 0}, {VICTORY_OPTION, 3}, {VICTORY_OPTION, 4},
+                                                                        {VICTORY_OPTION, 6}, {VICTORY_OPTION, 0xFF},
+                                                                        {0x09, 0}, {0x09, 0xFF},
+                                                                        {0x0A, 0xFF},
+                                                                        {0x0B, 0xFF},
+                                                                        {0x0C, 0}, {0x0C, 0xFF},
+                                                                        {0x0D, 0xFF},
+                                                                        {0x0E, 6}, {0x0E, 0xFF},
+                                                                        {0x0F, 0xFF},
+                                                                        {TEAMS_OPTION, 1}, {TEAMS_OPTION, 2}, {TEAMS_OPTION, 5}, {TEAMS_OPTION, 0xFF},
+                                                                        {0x11, 0xFF},
+                                                                        {0x12, 1}, {0x12, 0xFF}};
+    private static final int BYTE_MASK = 0xFF;
 
     /**
      * The random state DWORD of the game information part.
@@ -308,6 +337,87 @@ final class SaveGameTest {
         return fogSprites;
     }
 
+    /**
+     * Starts a live game without a client's interface.
+     *
+     * @param gameData the installed game data
+     * @param live     the live game
+     * @return the started runtime
+     * @throws IOException if the map of the game cannot be read
+     */
+    private static @NotNull ReplayRuntime startLive(@NotNull GameData gameData, @NotNull LiveGame live) throws IOException {
+        ReplayRuntime runtime = ReplayRuntime.createLiveGame(live.getReplay(), ChkFile.parseTolerant(live.getSetup().getMapData()),
+                                                             gameData,
+                                                             live.getLocalPlayer(),
+                                                             RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT,
+                                                             RunningGameScenario.INSTRUCTION_LIMIT);
+
+        live.startSession(runtime.getGame(), runtime.getFrameTiming());
+        runtime.start(0);
+
+        Assertions.assertNull(runtime.getFailure(), "The live game must start.");
+
+        return runtime;
+    }
+
+    /**
+     * Writes a game option of a new live game as a map does, saves the game and checks that the saved game loads with the options and the team
+     * rules of the running game, and that the replay of the loaded game has its shared state.
+     *
+     * @param gameData the installed game data
+     * @param setup    the setup of the live game
+     * @param option   the offset of the option in the game options and the written byte
+     * @throws IOException if a game cannot be created
+     */
+    private static void loadWrittenOption(@NotNull GameData gameData, @NotNull MeleeGameSetup setup, int @NotNull [] option) throws IOException {
+        String name = "option " + option[0] + " = " + option[1];
+        LiveGame savedLive = new LiveGame(setup, LIVE_LOBBY_SEED);
+        ReplayRuntime saved = startLive(gameData, savedLive);
+        Game savedGame = saved.getGame();
+        byte[] written = savedGame.getGameContext().getGameInformation();
+
+        Assertions.assertNotNull(written);
+
+        new ClassicGameInfoRegion(written, savedGame, savedGame.getTriggerContext()).writeByte(GAME_OPTIONS + option[0], option[1]);
+        new GameStructureView(savedGame, savedGame.getTriggerContext()).writeContextByte(GameStructureView.TEAM_LEADERS_OFFSET, WRITTEN_PLAYER);
+
+        SaveGameDescription description = SaveGameRoundTripScenario.createDescription(false, name);
+        SaveGameFile file = SaveGameFile.parse(SaveGameUtils.write(new SaveGameContext(saved, savedLive), description).toByteArray());
+        LiveGame loadedLive = SaveGameSession.read(file).createLiveGame();
+        ReplayRuntime loaded = startLive(gameData, loadedLive);
+
+        Assertions.assertFalse(loadedLive.getReplay().isNetworkGame(), name);
+
+        SaveGameUtils.read(file, new SaveGameContext(loaded, loadedLive));
+
+        Game loadedGame = loaded.getGame();
+        byte[] restored = loadedGame.getGameContext().getGameInformation();
+
+        Assertions.assertNotNull(restored);
+        Assertions.assertArrayEquals(Arrays.copyOfRange(written, GAME_OPTIONS, written.length),
+                                     Arrays.copyOfRange(restored, GAME_OPTIONS, restored.length), name);
+
+        GameSettings settings = loadedGame.getGameSettings();
+
+        Assertions.assertNotNull(settings);
+        Assertions.assertEquals(written[GAME_OPTIONS + VICTORY_OPTION] & BYTE_MASK, settings.getVictoryCondition(), name);
+        Assertions.assertFalse(loadedGame.isTeamGame(), name);
+        Assertions.assertEquals(savedGame.requireSelection().getTeamSize(), loadedGame.requireSelection().getTeamSize(), name);
+
+        loadedLive.exchangeTurn(loadedGame.getCurrentFrame());
+
+        Assertions.assertTrue(loaded.step(GameSpeed.FASTEST_DURATION), name);
+        Assertions.assertNull(loaded.getFailure(), name);
+
+        ReplayFile replay = ReplayFile.parse(loadedLive.writeReplay(loadedGame.getCurrentFrame(), 0));
+        ReplayRuntime playback = SaveGameRoundTripScenario.startReplay(gameData, replay);
+
+        Assertions.assertTrue(SaveGameRoundTripScenario.stepFrame(playback), name);
+        Assertions.assertFalse(playback.getGame().isTeamGame(), name);
+        Assertions.assertEquals(loadedGame.getEngineGame().computeSharedStateHash(),
+                                playback.getGame().getEngineGame().computeSharedStateHash(), name);
+    }
+
 
     @Test
     void read_should_rebuild_the_local_relation_table_when_the_saved_bytes_differ() throws Exception {
@@ -352,16 +462,7 @@ final class SaveGameTest {
                                                           new int[]{ScrRaceIds.TERRAN},
                                                           GameSpeed.FASTEST);
                 LiveGame savedLive = new LiveGame(setup, LIVE_LOBBY_SEED);
-                ReplayRuntime saved = ReplayRuntime.createLiveGame(savedLive.getReplay(), ChkFile.parseTolerant(setup.getMapData()),
-                                                                   gameData, savedLive.getLocalPlayer(),
-                                                                   RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT,
-                                                                   RunningGameScenario.INSTRUCTION_LIMIT);
-
-                savedLive.startSession(saved.getGame(), saved.getFrameTiming());
-                saved.start(0);
-
-                Assertions.assertNull(saved.getFailure(), "The live game must start before it is saved.");
-
+                ReplayRuntime saved = startLive(gameData, savedLive);
                 Game savedGame = saved.getGame();
                 int localPlayer = savedLive.getLocalPlayer();
                 UnitCreationContext savedCreation = savedGame.getUnitSystem().getUnitCreationContext();
@@ -414,15 +515,8 @@ final class SaveGameTest {
                 }
 
                 LiveGame loadedLive = SaveGameSession.read(file).createLiveGame();
-                ReplayRuntime loaded = ReplayRuntime.createLiveGame(loadedLive.getReplay(), ChkFile.parseTolerant(loadedLive.getSetup().getMapData()),
-                                                                    gameData, loadedLive.getLocalPlayer(),
-                                                                    RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT,
-                                                                    RunningGameScenario.INSTRUCTION_LIMIT);
+                ReplayRuntime loaded = startLive(gameData, loadedLive);
 
-                loadedLive.startSession(loaded.getGame(), loaded.getFrameTiming());
-                loaded.start(0);
-
-                Assertions.assertNull(loaded.getFailure(), "The saved live game must start before its parts are read.");
                 Assertions.assertEquals(localPlayer, loadedLive.getLocalPlayer());
                 Assertions.assertEquals(savedLive.getLocalSlot(), loadedLive.getLocalSlot());
 
@@ -448,6 +542,77 @@ final class SaveGameTest {
                     Assertions.assertEquals(expected, loadedGame.getSelectionImages().getCircleColor(player),
                                             "A loaded live game colors player " + player + " for alliance " + alliance + ".");
                 }
+            }
+        }
+    }
+
+    @Test
+    void read_should_load_a_game_with_every_option_a_map_can_write() throws Exception {
+        ReplayFile fixture = ReplayFile.parse(GameTestResources.readAllBytes(GameTestResources.REPLAY_TERRAN_VS_COMPUTER));
+        byte[] mapData = fixture.getMapData();
+
+        Assertions.assertNotNull(mapData);
+
+        MeleeGameSetup melee = new MeleeGameSetup(mapData, "written options", ScrRaceIds.TERRAN, HUMAN_ROOM_SLOT, new int[]{ScrRaceIds.TERRAN},
+                                                  GameSpeed.FASTEST);
+        MeleeGameSetup mapSettings = MeleeGameSetup.createUseMapSettings(mapData, "written options", ScrRaceIds.TERRAN, HUMAN_ROOM_SLOT,
+                                                                         GameSpeed.FASTEST);
+
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
+            for (int[] option : WRITTEN_OPTIONS) {
+                loadWrittenOption(gameData, melee, option);
+            }
+
+            loadWrittenOption(gameData, mapSettings, new int[]{VICTORY_OPTION, VictoryCondition.MELEE.getValue()});
+            loadWrittenOption(gameData, mapSettings, new int[]{TEAMS_OPTION, 1});
+        }
+    }
+
+    @Test
+    void read_should_take_the_music_track_and_the_lobby_from_the_loaded_game() throws Exception {
+        ReplayFile fixture = ReplayFile.parse(GameTestResources.readAllBytes(GameTestResources.REPLAY_TERRAN_VS_COMPUTER));
+        byte[] mapData = fixture.getMapData();
+
+        Assertions.assertNotNull(mapData);
+
+        MeleeGameSetup setup = new MeleeGameSetup(mapData, "music", ScrRaceIds.TERRAN, HUMAN_ROOM_SLOT, new int[]{ScrRaceIds.ZERG},
+                                                  GameSpeed.FASTEST);
+
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
+            LiveGame savedLive = new LiveGame(setup, LIVE_LOBBY_SEED);
+            ReplayRuntime saved = startLive(gameData, savedLive);
+            Game savedGame = saved.getGame();
+            GameStructureView savedView = new GameStructureView(savedGame, savedGame.getTriggerContext());
+
+            // The human, in the first room slot, has another race in the saved lobby and another console race.
+            savedView.writeContextByte(GameStructureView.CONSOLE_RACE_OFFSET, ScrRaceIds.PROTOSS);
+            savedView.writeContextByte(GameStructureView.LOCAL_PLAYER_OFFSET, WRITTEN_PLAYER);
+
+            for (int slot = 0; slot < PlayerTable.PLAYER_SLOTS; slot++) {
+                savedView.writeContextByte(GameStructureView.PLAYER_TYPES_OFFSET + slot, WRITTEN_PLAYER);
+                savedView.writeContextByte(GameStructureView.PLAYER_RACES_OFFSET + slot, ScrRaceIds.ZERG);
+            }
+
+            SaveGameDescription description = SaveGameRoundTripScenario.createDescription(false, "music");
+            SaveGameFile file = SaveGameFile.parse(SaveGameUtils.write(new SaveGameContext(saved, savedLive), description).toByteArray());
+            LiveGame loadedLive = SaveGameSession.read(file).createLiveGame();
+            ReplayRuntime loaded = startLive(gameData, loadedLive);
+            Game game = loaded.getGame();
+            int rotation = game.getGameContext().getMusicTrack() - MusicRotation.findGameTrack(game.getGameContext().getConsoleRace(), 0, 0);
+
+            SaveGameUtils.read(file, new SaveGameContext(loaded, loadedLive));
+
+            GameStructureView view = new GameStructureView(game, game.getTriggerContext());
+
+            Assertions.assertEquals(ScrRaceIds.PROTOSS, game.getGameContext().getConsoleRace());
+            Assertions.assertEquals(MusicRotation.findGameTrack(ScrRaceIds.PROTOSS, 0, rotation), game.getGameContext().getMusicTrack());
+            Assertions.assertEquals(loadedLive.getLocalPlayer(), view.readContextByte(GameStructureView.LOCAL_PLAYER_OFFSET));
+
+            for (int slot = 0; slot < PlayerTable.PLAYER_SLOTS; slot++) {
+                Player record = slot < PlayerTable.PLAYABLE_PLAYER_SLOTS ? game.getPlayerTable().requirePlayer(slot) : null;
+
+                Assertions.assertEquals(record == null ? 0 : record.getType(), view.readContextByte(GameStructureView.PLAYER_TYPES_OFFSET + slot));
+                Assertions.assertEquals(record == null ? 0 : record.getRace(), view.readContextByte(GameStructureView.PLAYER_RACES_OFFSET + slot));
             }
         }
     }

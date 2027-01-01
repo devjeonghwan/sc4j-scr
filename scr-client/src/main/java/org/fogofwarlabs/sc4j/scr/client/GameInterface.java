@@ -21,16 +21,8 @@ import org.fogofwarlabs.sc4j.scr.client.cursor.ScrCursorResolver;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrChatSurface;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrTextPresenter;
 import org.fogofwarlabs.sc4j.scr.client.ui.PluginPictures;
-import org.fogofwarlabs.sc4j.scr.client.ui.command.CommandCard;
-import org.fogofwarlabs.sc4j.scr.client.ui.command.CommandCardButtons;
-import org.fogofwarlabs.sc4j.scr.client.ui.command.CommandInput;
-import org.fogofwarlabs.sc4j.scr.client.ui.command.EncodedCommandSink;
-import org.fogofwarlabs.sc4j.scr.client.ui.command.HotkeyPress;
-import org.fogofwarlabs.sc4j.scr.client.ui.console.ConsoleLayout;
-import org.fogofwarlabs.sc4j.scr.client.ui.console.ConsoleModel;
-import org.fogofwarlabs.sc4j.scr.client.ui.console.ConsoleView;
-import org.fogofwarlabs.sc4j.scr.client.ui.console.GameChatTexts;
-import org.fogofwarlabs.sc4j.scr.client.ui.console.HdConsoleLayout;
+import org.fogofwarlabs.sc4j.scr.client.ui.command.*;
+import org.fogofwarlabs.sc4j.scr.client.ui.console.*;
 import org.fogofwarlabs.sc4j.scr.client.ui.input.HotkeyProfile;
 import org.fogofwarlabs.sc4j.scr.client.ui.input.LocalViewAlertPosition;
 import org.fogofwarlabs.sc4j.scr.client.ui.input.WorldInterface;
@@ -47,6 +39,7 @@ import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
 import org.fogofwarlabs.sc4j.scr.game.presentation.InterfaceLink;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayCommandExecutor;
 import org.fogofwarlabs.sc4j.scr.game.replay.ScrCommandType;
+import org.fogofwarlabs.sc4j.scr.game.state.GameContext;
 import org.fogofwarlabs.sc4j.scr.render.hd.HdRenderAssets;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -64,9 +57,9 @@ final class GameInterface implements StatePart, AutoCloseable {
     private static final @NotNull Logger LOGGER = Logger.of(GameInterface.class);
 
     /**
-     * The number of camera slots (F2, F3, F4).
+     * The slot count of the view jumps, which keep no camera slots: the slots are the saved screens of the game context ({@link #storeView}).
      */
-    private static final int CAMERA_SLOT_COUNT = 3;
+    private static final int NO_CAMERA_SLOTS = 0;
     /**
      * The alignment of a centered camera position in pixels.
      */
@@ -117,6 +110,10 @@ final class GameInterface implements StatePart, AutoCloseable {
     private @Nullable ConsoleModel consoleModel;
     private @Nullable WorldInterface worldInterface;
     private @Nullable ScrCursorResolver cursorResolver;
+    /**
+     * The camera that the keys and clicks of the interface jump, or {@code null} before {@link #follow}.
+     */
+    private @Nullable CameraControl jumpCamera;
     private @Nullable ViewJumps viewJumps;
     /**
      * The game menu of the game's state, or {@code null} before the first state.
@@ -165,6 +162,7 @@ final class GameInterface implements StatePart, AutoCloseable {
         this.consoleModel   = null;
         this.worldInterface = null;
         this.cursorResolver = null;
+        this.jumpCamera     = null;
         this.viewJumps      = null;
         this.menus          = null;
 
@@ -350,9 +348,10 @@ final class GameInterface implements StatePart, AutoCloseable {
 
         InterfaceLink link = this.session.getPresentation().getInterfaceLink();
         ConsoleModel model = new ConsoleModel(state, this.session.getPresentation());
-        ViewJumps jumps = new ViewJumps(jumpCamera, new LocalViewAlertPosition(link.getLocalView()), CAMERA_SLOT_COUNT, VIEW_SNAP);
+        ViewJumps jumps = new ViewJumps(jumpCamera, new LocalViewAlertPosition(link.getLocalView()), NO_CAMERA_SLOTS, VIEW_SNAP);
 
         this.consoleModel = model;
+        this.jumpCamera   = jumpCamera;
         this.viewJumps    = jumps;
 
         if (!link.getLocalView().isAlertKnown()) {
@@ -757,25 +756,40 @@ final class GameInterface implements StatePart, AutoCloseable {
     }
 
     /**
-     * Stores the view position in a camera slot.
+     * Saves the view position in a saved screen of the game context ({@link GameContext#setSavedScreen}), as a local action of the game
+     * ({@link InterfaceLink#runLocalAction}).
      *
      * @param slot the slot from {@code 0} through {@code 2}
      */
     void storeView(int slot) {
-        if (this.viewJumps != null) {
-            this.viewJumps.saveSlot(slot);
+        CameraControl camera = this.jumpCamera;
+
+        if (camera == null) {
+            return;
         }
+
+        GameContext context = this.session.getView().getGameContext();
+        int x = (int) camera.getX();
+        int y = (int) camera.getY();
+
+        this.session.getPresentation().getInterfaceLink().runLocalAction(() -> context.setSavedScreen(slot, x, y));
     }
 
     /**
-     * Jumps to the view stored in the requested camera-jump slot.
+     * Jumps to a saved screen of the game context.
      *
-     * @param slot the camera-jump slot
+     * @param slot the slot from {@code 0} through {@code 2}
      */
     void recallView(int slot) {
-        if (this.viewJumps != null) {
-            this.viewJumps.jumpToSlot(slot);
+        CameraControl camera = this.jumpCamera;
+
+        if (camera == null) {
+            return;
         }
+
+        GameContext context = this.session.getView().getGameContext();
+
+        camera.moveTo(context.getSavedScreenX(slot), context.getSavedScreenY(slot));
     }
 
     /**

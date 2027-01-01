@@ -1,11 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.extension;
 
-import org.fogofwarlabs.sc4j.scr.game.presentation.HeadlessLocalSelection;
-import org.fogofwarlabs.sc4j.scr.game.presentation.LocalDisplay;
-import org.fogofwarlabs.sc4j.scr.game.presentation.LocalSelection;
-import org.fogofwarlabs.sc4j.scr.game.presentation.MessageLines;
-import org.fogofwarlabs.sc4j.scr.game.presentation.ScrButtonStates;
-import org.fogofwarlabs.sc4j.scr.game.presentation.StatTextOverrides;
+import org.fogofwarlabs.sc4j.scr.game.presentation.*;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalInterfaceState;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalKeyStates;

@@ -2,11 +2,7 @@ package org.fogofwarlabs.sc4j.scr.client;
 
 import org.fogofwarlabs.sc4j.engine.profile.ProfileReport;
 import org.fogofwarlabs.sc4j.scr.client.configuration.ClientOptions;
-import org.fogofwarlabs.sc4j.scr.client.debug.DebugCommands;
-import org.fogofwarlabs.sc4j.scr.client.debug.DebugOverlay;
-import org.fogofwarlabs.sc4j.scr.client.debug.DebugPanel;
-import org.fogofwarlabs.sc4j.scr.client.debug.DebugUnitRowUtils;
-import org.fogofwarlabs.sc4j.scr.client.debug.LightingView;
+import org.fogofwarlabs.sc4j.scr.client.debug.*;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.InterfaceSelection;
 import org.fogofwarlabs.sc4j.scr.client.ui.console.ConsoleLayout;
 import org.fogofwarlabs.sc4j.scr.client.ui.console.ConsoleModel;

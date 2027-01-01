@@ -19,7 +19,7 @@ import java.time.Duration;
  */
 final class ClientCommandsTest {
     private static final @NotNull String @NotNull [] CLIENT_ARGUMENTS = {"--replay", "absent.rep", "--hidden", "--control", "0",
-                                                                              "--data", "absent-data"};
+                                                                         "--data", "absent-data"};
 
     private static final int FRAME_WIDTH = 640;
     private static final int FRAME_HEIGHT = 480;

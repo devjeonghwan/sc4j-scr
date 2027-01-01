@@ -6,6 +6,7 @@ import org.fogofwarlabs.sc4j.engine.file.AutomaticReplay;
 import org.fogofwarlabs.sc4j.engine.session.TickWatch;
 import org.fogofwarlabs.sc4j.scr.client.configuration.ClientOptions;
 import org.fogofwarlabs.sc4j.scr.client.configuration.InstallLayout;
+import org.fogofwarlabs.sc4j.scr.game.replay.LastReplayHeader;
 import org.fogofwarlabs.sc4j.scr.game.replay.ScrReplayFormat;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -121,6 +122,37 @@ final class LiveReplayWriter {
 
         if (replay != null) {
             replay.storeAtEnd();
+        }
+    }
+
+    /**
+     * Ends the recording of a session: writes the automatic replay of a live game ({@link #saveAtEnd}) and records the header fields that the
+     * session leaves to the next live game ({@link LastReplayHeader}).
+     *
+     * @param ended  the session, or {@code null} for none
+     * @param header the header fields of the client, or {@code null} without client resources
+     */
+    void endRecording(@Nullable ClientSession ended, @Nullable LastReplayHeader header) {
+        if (ended == null) {
+            return;
+        }
+
+        this.saveAtEnd(ended);
+
+        if (header == null) {
+            return;
+        }
+
+        if (!ended.isLive()) {
+            header.recordLoadedReplay(ended.getReplay().getHeader());
+
+            return;
+        }
+
+        header.recordGameEnd(Math.max(0, ended.getLastCompletedFrame()));
+
+        if (this.getLastWritten() != null) {
+            header.recordWrittenReplay(ended.getReplay().getHeader());
         }
     }
 

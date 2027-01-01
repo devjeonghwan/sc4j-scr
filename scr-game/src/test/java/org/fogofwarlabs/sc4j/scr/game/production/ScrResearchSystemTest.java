@@ -9,6 +9,7 @@ import org.fogofwarlabs.sc4j.scr.content.*;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
+import org.fogofwarlabs.sc4j.scr.data.format.dat.UpgradesDat;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandIds;
 import org.fogofwarlabs.sc4j.scr.game.ability.TwoUnitGameScenario;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameFrame;
@@ -38,6 +39,10 @@ final class ScrResearchSystemTest {
      * The instruction limit of the running frame.
      */
     private static final int INSTRUCTION_LIMIT = 10000;
+    /**
+     * A first level cost whose sum with the cost of one more level, one point higher, does not fit a WORD.
+     */
+    private static final int WRAPPING_COST = 0x8000;
 
     /**
      * The minerals and gas of a player who pays a research or an upgrade.
@@ -221,6 +226,10 @@ final class ScrResearchSystemTest {
             Assertions.assertEquals(data.getTechTypes().getGasCost(ScrTechIds.BURROWING), player.getGas());
 
             hatchery.setUpgradeType(ScrUpgradeIds.ZERG_CARAPACE);
+            game.getPlayerTable().requirePlayerUpgrades().setLevel(TwoUnitGameScenario.PLAYER, ScrUpgradeIds.ZERG_CARAPACE, 1);
+            game.requireGameData().getUpgrades().set(UpgradesDat.MINERAL_COST, ScrUpgradeIds.ZERG_CARAPACE, WRAPPING_COST);
+            game.requireGameData().getUpgrades().set(UpgradesDat.MINERAL_COST_FACTOR, ScrUpgradeIds.ZERG_CARAPACE, WRAPPING_COST + 1);
+            player.setMinerals(0);
 
             Assertions.assertSame(ActionVerdict.INVALID_TARGET, actions.cancelResearch(cancelTech.getPreview(), hatchery));
             Assertions.assertSame(ActionVerdict.INVALID_TARGET, actions.cancelResearch(cancelTech, hatchery));
@@ -229,6 +238,7 @@ final class ScrResearchSystemTest {
             Assertions.assertEquals(ScrUpgradeIds.ZERG_CARAPACE, hatchery.getUpgradeType());
             Assertions.assertSame(ActionVerdict.ALLOWED, actions.cancelResearch(cancelUpgrade, hatchery));
             Assertions.assertEquals(ScrUpgradeIds.NONE, hatchery.getUpgradeType());
+            Assertions.assertEquals(1, player.getMinerals(), "The refund is the low WORD of the cost.");
         }
     }
 

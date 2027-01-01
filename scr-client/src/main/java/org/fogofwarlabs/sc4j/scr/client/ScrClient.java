@@ -25,6 +25,7 @@ import org.fogofwarlabs.sc4j.scr.client.ui.overlay.StatusOverlay;
 import org.fogofwarlabs.sc4j.scr.client.world.ClientCamera;
 import org.fogofwarlabs.sc4j.scr.client.world.GameViewport;
 import org.fogofwarlabs.sc4j.scr.client.world.ScrWorldPass;
+import org.fogofwarlabs.sc4j.scr.client.world.StarBackground;
 import org.fogofwarlabs.sc4j.scr.data.format.mpq.MpqArchive;
 import org.fogofwarlabs.sc4j.scr.render.hd.HdImageSet;
 import org.jetbrains.annotations.NotNull;
@@ -142,10 +143,6 @@ final class ScrClient {
     final @NotNull UnitInspection inspection;
 
     /**
-     * The SC:R sections of the engine client's frame profile.
-     */
-    private final @NotNull ClientProfile clientProfile;
-    /**
      * The games on the stage of the engine client.
      */
     final @NotNull ClientStage clientStage;
@@ -186,6 +183,12 @@ final class ScrClient {
     final @NotNull ClientCommandTarget commandTarget;
     final @NotNull GameScreenFactory screens;
     final @NotNull ClientCommands commands;
+
+    private final @NotNull StarBackground starBackground;
+    /**
+     * The SC:R sections of the engine client's frame profile.
+     */
+    private final @NotNull ClientProfile clientProfile;
 
     /**
      * The input state that the interface of the running game reads and writes.
@@ -239,16 +242,7 @@ final class ScrClient {
         this.playback      = new ReplayPlayback(options.getSpeedIndex());
         this.inspection    = new UnitInspection();
 
-        PluginOverlay pluginOverlay = new PluginOverlay(this.games, this.contexts, this.graphics, this.geometry, textPresenter);
-        SessionWorldContext worldContext = new SessionWorldContext(this.games, this.warnings, pluginOverlay);
-        PlacementPreviewLayer placementLayer = new PlacementPreviewLayer(this.games::findSession, this.inspection, worldContext);
-        ScrWorldPass worldPass = new ScrWorldPass(worldContext, List.of(placementLayer));
-
-        placementLayer.setPass(worldPass);
-
-        this.clientProfile = new ClientProfile(sceneClient.getProfile(), sceneClient.getUpdateSection(), sceneClient.getDrawSection(), worldPass,
-                                               this.graphics.getSkin()::getHdScene);
-        this.clientStage   = new ClientStage(sceneClient);
+        this.clientStage = new ClientStage(sceneClient);
 
         this.requests      = new GameRequests(sceneClient, options);
         this.replayWriter  = new LiveReplayWriter(options);
@@ -293,6 +287,19 @@ final class ScrClient {
         this.commands      = new ClientCommands(sceneClient, options, this.games, this.warnings, this.glueState, this.developerHud,
                                                 this.commandTarget);
 
+        this.starBackground = new StarBackground(viewport, this.screens.getCameraDriver().getStarScroll());
+
+        PluginOverlay pluginOverlay = new PluginOverlay(this.games, this.contexts, this.graphics, this.geometry, textPresenter);
+        SessionWorldContext worldContext = new SessionWorldContext(options, this.games, this.contexts, this.warnings, this.graphics, pluginOverlay,
+                                                                   this.screens.getCameraDriver(), this.starBackground);
+        PlacementPreviewLayer placementLayer = new PlacementPreviewLayer(this.games::findSession, this.inspection, worldContext);
+        ScrWorldPass worldPass = new ScrWorldPass(worldContext, List.of(placementLayer));
+
+        placementLayer.setPass(worldPass);
+
+        this.clientProfile = new ClientProfile(sceneClient.getProfile(), sceneClient.getUpdateSection(), sceneClient.getDrawSection(), worldPass,
+                                               this.graphics.getSkin()::getHdScene);
+
         GamePointer gamePointer = new GamePointer(sceneClient, this.games, this.windowPointer, viewport, this.screens.getCameraDriver());
         PendingInput pendingInput = new PendingInput(sceneClient, this.windowPointer);
 
@@ -307,25 +314,24 @@ final class ScrClient {
                                                      this.exit);
         this.gameClientState  = new GameClientState(sceneClient, this.games, this.warnings, this.geometry, this.windowPointer, gamePointer,
                                                     this.screens.getCameraDriver(), mouseCamera, capture, this.chatPrompt, chatInput,
-                                                    this.localInput, accelerators, dialogLayers, playerDialogs, this.playback,
-                                                    this.inspection, this.developerHud, this.interfaceBuilder);
+                                                    this.localInput, accelerators, this.dialogs, dialogLayers, playerDialogs,
+                                                    this.playback, this.inspection, this.developerHud, this.interfaceBuilder);
         this.input            = new ClientInput(sceneClient, this.games, this.contexts, this.display, this.geometry, this.windowPointer,
                                                 this.glueState, this.gameClientState, accelerators, this.chatPrompt, this.localInput, pendingInput,
-                                                this.requests);
+                                                capture, this.requests);
 
         this.contexts.setDialogInput(this.input);
 
         this.consolePainter = new ConsolePainter(sceneClient, this.games, this.contexts, this.warnings, this.graphics, this.geometry, pluginOverlay,
-                                                 this.developerHud, this.screens, this.chatPrompt, this.localInput, this.input, capture,
-                                                 this.cursor);
+                                                 this.developerHud, this.screens, this.chatPrompt, this.input, capture, this.cursor);
         this.frame          = new ClientFrame(sceneClient, options, this.loading, this.games, this.contexts, this.warnings, this.graphics,
                                               this.geometry, worldPass, this.consolePainter, this.glueState, this.developerHud, statusOverlay,
                                               this.clientProfile);
 
         EndNotice endNotice = new EndNotice(this.games, this.contexts, this.glueState);
 
-        this.sessionPlayback = new SessionPlayback(options, this.games, this.clientStage, this.playback, seek, this.localInput, this.glueState,
-                                                   this.dialogs, this.requests, this.exit, endNotice, this.replayWriter);
+        this.sessionPlayback = new SessionPlayback(options, this.games, this.clientStage, this.playback, seek, this.input, this.localInput,
+                                                   this.glueState, this.dialogs, this.requests, this.exit, endNotice, this.replayWriter);
 
         LoadedGameFactory gameFactory = new LoadedGameFactory(sceneClient, options, this.games, this.contexts, this.warnings, this.clientStage,
                                                               viewport, this.screens.getCameraDriver(), triggerSounds, this.localInput,
@@ -333,7 +339,8 @@ final class ScrClient {
         GameInstaller installer = new GameInstaller(this.games, this.clientStage, gameFactory, this.graphics, this.contexts, this.replayWriter,
                                                     this.playback, triggerSounds, this.sound, this.gameClientState, this.exit,
                                                     this.interfaceBuilder);
-        GameStarter starter = new GameStarter(sceneClient, options, this.games, this.contexts, this.geometry, this.runPacing, scoreScreens, build);
+        GameStarter starter = new GameStarter(sceneClient, options, this.games, this.contexts, this.geometry, this.runPacing, this.replayWriter,
+                                              scoreScreens, build);
         OpeningView openingView = new OpeningView(options, this.geometry, this.inspection, this.playback);
 
         this.loader = new SessionLoader(sceneClient, options, this.games, this.clientStage, this.requests, starter, installer, openingView,
@@ -571,6 +578,7 @@ final class ScrClient {
                 this.glueState::close,
                 this.graphics::closeImageSet,
                 this.graphics::closeScenes,
+                this.starBackground::close,
                 this.contexts::close,
                 this.graphics::close
         );
@@ -707,7 +715,8 @@ final class ScrClient {
                                " ticks " + interfaceTicks +
                                " edge " + this.screens.getCameraDriver().getScrollEdgeX() + "," +
                                this.screens.getCameraDriver().getScrollEdgeY() +
-                               " pointer " + this.windowPointer.getX() + "," + this.windowPointer.getY() +
+                               " pointer " + this.windowPointer.getMouse().getDeviceX() + "," +
+                               this.windowPointer.getMouse().getDeviceY() +
                                " inWindow " + this.screens.isPointerInWindow() +
                                " view " + this.geometry.getViewWidth() + "x" + this.geometry.getViewHeight());
         }

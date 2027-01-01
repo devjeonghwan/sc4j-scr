@@ -212,6 +212,22 @@ final class UnitPsiTest {
     }
 
     @Test
+    void initialize_provider_should_accept_a_unit_that_is_no_pylon_and_return_it_to_its_own_idle_order() {
+        Game game = createState();
+        Unit hatch = createUnit(game, ScrUnitIds.SPECIAL_FLOOR_HATCH, PYLON_X, PLAYER);
+
+        hatch.setPrimaryOrder(ScrOrderIds.INITIALIZE_PSI_PROVIDER);
+        hatch.setStatus(hatch.getStatus() | UnitStatusFlags.ORDER_NOT_INTERRUPTIBLE);
+        game.getPsi().initializeProvider(hatch, INSTRUCTION_LIMIT);
+
+        Assertions.assertNotNull(gameData);
+        Assertions.assertEquals(gameData.getUnits().get("Return to Idle", ScrUnitIds.SPECIAL_FLOOR_HATCH), hatch.getPrimaryOrder());
+        Assertions.assertEquals(hatch.getIndex(), game.getPsi().getFirstProviderIndex());
+        Assertions.assertNotNull(hatch.getPsiFieldSprite());
+        Assertions.assertTrue(game.getPsi().isPowered(PLAYER, PYLON_X, UNIT_Y));
+    }
+
+    @Test
     void psi_provider_creation_and_removal_enable_and_disable_completed_gateway() {
         Game game = createState();
         Unit pylon = createUnit(game, ScrUnitIds.PROTOSS_PYLON, PYLON_X, PLAYER);

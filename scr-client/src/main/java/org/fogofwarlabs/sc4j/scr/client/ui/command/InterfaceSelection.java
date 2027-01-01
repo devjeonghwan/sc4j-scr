@@ -18,7 +18,7 @@ import java.util.*;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
- * Holds the interface selection, its count and active unit.
+ * Holds the local selection array of the interface, its count and active unit; the console shows a copy of it ({@link PanelSelection}).
  * The replay viewer reads the recorded command selection; a local game reads the selection produced by its commands.
  * <p>
  * It is the engine {@link Selection} of the SC:R input. The selection is shared game state that selection commands change, so the engine
@@ -26,7 +26,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * slot order without them. Every change of the slots or the shown player counts as a change ({@link #getChangeCount()}), and each call that counts
  * one calls the listeners once ({@link #addListener}), in the order they were added.
  */
-public final class InterfaceSelection implements Selection, StatePart {
+public final class InterfaceSelection implements Selection, SelectedUnits, StatePart {
     /**
      * The number of selection slots.
      */
@@ -66,20 +66,40 @@ public final class InterfaceSelection implements Selection, StatePart {
     /**
      * @return the player whose selection is shown
      */
+    @Override
     public int getPlayer() {
         return this.player;
     }
 
     /**
+     * Sets the player whose selection is shown, which keeps its units. A change of the player counts as a change.
+     *
+     * @param player the player
+     */
+    public void setPlayer(int player) {
+        if (this.player == player) {
+            return;
+        }
+
+        this.player = player;
+        this.changeCount++;
+
+        this.notifyListeners();
+    }
+
+    /**
      * @return the number of selected units
      */
+    @Override
     public int getCount() {
         return this.count;
     }
 
     /**
-     * @return the number of selections made through {@link #select(int, Unit...)}
+     * @return the number of selections made, which grows when the console is recomputed for a new selection
+     * @implSpec Counts the selections made through {@link #select(int, Unit...)}.
      */
+    @Override
     public int getSelectionCount() {
         return this.selectionCount;
     }
@@ -88,6 +108,7 @@ public final class InterfaceSelection implements Selection, StatePart {
      * @param slot the slot from {@code 0} through {@code 11}
      * @return the selected unit in the slot, or {@code null}
      */
+    @Override
     public @Nullable Unit getUnit(int slot) {
         return this.units[Objects.checkIndex(slot, CAPACITY)];
     }
@@ -95,6 +116,7 @@ public final class InterfaceSelection implements Selection, StatePart {
     /**
      * @return the active unit whose button set and status panel are shown, or {@code null} without a selection
      */
+    @Override
     public @Nullable Unit getActiveUnit() {
         return this.activeUnit;
     }
@@ -221,7 +243,7 @@ public final class InterfaceSelection implements Selection, StatePart {
         this.changeCount++;
 
         this.countSlots();
-        this.chooseActiveUnit();
+        this.activeUnit = this.findLeadingUnit();
 
         this.notifyListeners();
     }
@@ -246,7 +268,7 @@ public final class InterfaceSelection implements Selection, StatePart {
         this.count = units.length;
         this.changeCount++;
 
-        this.chooseActiveUnit();
+        this.activeUnit = this.findLeadingUnit();
 
         this.notifyListeners();
     }
@@ -265,10 +287,12 @@ public final class InterfaceSelection implements Selection, StatePart {
     }
 
     /**
-     * Chooses the active unit in slot order, preferring enabled units and then strictly higher unsigned ranks.
-     * Equal ranks keep the earlier slot.
+     * Finds the unit that leads the selection as the units are now: in slot order, enabled units come before disabled ones and then strictly
+     * higher unsigned ranks before lower ones. Equal ranks keep the earlier slot.
+     *
+     * @return the leading unit, or {@code null} without a selection
      */
-    private void chooseActiveUnit() {
+    @Nullable Unit findLeadingUnit() {
         Unit active = null;
 
         for (int slot = 0; slot < CAPACITY; slot++) {
@@ -300,7 +324,7 @@ public final class InterfaceSelection implements Selection, StatePart {
             }
         }
 
-        this.activeUnit = active;
+        return active;
     }
 
     /**
@@ -333,7 +357,7 @@ public final class InterfaceSelection implements Selection, StatePart {
             this.changeCount++;
         }
 
-        this.chooseActiveUnit();
+        this.activeUnit = this.findLeadingUnit();
 
         if (changed) {
             this.notifyListeners();
@@ -384,7 +408,7 @@ public final class InterfaceSelection implements Selection, StatePart {
         this.changeCount++;
 
         this.countSlots();
-        this.chooseActiveUnit();
+        this.activeUnit = this.findLeadingUnit();
 
         this.notifyListeners();
     }

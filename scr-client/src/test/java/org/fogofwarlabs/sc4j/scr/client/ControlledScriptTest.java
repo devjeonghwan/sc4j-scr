@@ -44,10 +44,6 @@ final class ControlledScriptTest {
 
     private static final int MINERALS_ADDRESS = 0x57F0F0;
     /**
-     * The map size, which accepts only its current value.
-     */
-    private static final int MAP_SIZE_ADDRESS = 0x57F1D4;
-    /**
      * A pointer table that ignores writes.
      */
     private static final int READ_ONLY_ADDRESS = 0x51CED0;
@@ -57,21 +53,21 @@ final class ControlledScriptTest {
      * conditions. The triggers of the map write the links of the first nodes themselves.
      */
     private static final @NotNull String CYCLE_SCRIPT = """
-            (() => {
-                let node = 0;
-
-                for (let player = 0; player < 8 && node <= 0; player++) {
-                    node = memory.read(0x51A280 + player * 12 + 8) | 0;
-                }
-
-                for (let link = 0; link < 3; link++) {
-                    node = memory.read(node + 4);
-                }
-
-                memory.write(node + 4, node);
-
-                return node + 8;
-            })()""";
+                                                        (() => {
+                                                            let node = 0;
+                                                        
+                                                            for (let player = 0; player < 8 && node <= 0; player++) {
+                                                                node = memory.read(0x51A280 + player * 12 + 8) | 0;
+                                                            }
+                                                        
+                                                            for (let link = 0; link < 3; link++) {
+                                                                node = memory.read(node + 4);
+                                                            }
+                                                        
+                                                            memory.write(node + 4, node);
+                                                        
+                                                            return node + 8;
+                                                        })()""";
 
     /**
      * The global objects of a script that the mod does not register: those of the language, of the engine and of the test extension.
@@ -323,8 +319,6 @@ final class ControlledScriptTest {
         Assertions.assertEquals("[\"eudFailure\",0]", this.evaluateRefusal("memory.write(0, 1)"));
         Assertions.assertEquals("[\"readOnly\"," + (READ_ONLY_ADDRESS + 1) + "]",
                                 this.evaluateRefusal("memory.writeBytes(" + (READ_ONLY_ADDRESS + 1) + ", [1])"));
-        Assertions.assertEquals("[\"unsupported\"," + MAP_SIZE_ADDRESS + "]",
-                                this.evaluateRefusal("memory.write(" + MAP_SIZE_ADDRESS + ", memory.read(" + MAP_SIZE_ADDRESS + ") + 1)"));
 
         for (String call : List.of("memory.write(-1, 0)", "memory.write(0xFFFFFFFE, 0)", "memory.write(0x57F0F0, 4294967296)",
                                    "memory.write(0x57F0F0, -2147483649)", "memory.write(0x57F0F0, 0.5)", "memory.writeBytes(0x57F0F0, [])",

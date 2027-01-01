@@ -10,7 +10,9 @@ import org.fogofwarlabs.sc4j.scr.client.ui.text.GluText;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.session.LiveGame;
+import org.fogofwarlabs.sc4j.scr.game.session.LocalResult;
 import org.fogofwarlabs.sc4j.scr.game.state.GameEnd;
+import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.fogofwarlabs.sc4j.scr.game.trigger.TriggerPlayerResults;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -123,10 +125,9 @@ final class OutcomeDialogs {
             return;
         }
 
-        int outcome = this.session.getLiveOutcome();
-        boolean draw = outcome == TriggerPlayerResults.DRAW;
-
-        this.openLiveBox(outcome == TriggerPlayerResults.VICTORY || draw, draw, false);
+        this.openLiveBox(this.session.getLiveOutcome() == ScrTriggerContext.OUTCOME_VICTORY_SCREEN,
+                         this.session.findLocalResult() == LocalResult.DRAW,
+                         this.session.isDisconnected());
     }
 
     /**
@@ -173,7 +174,7 @@ final class OutcomeDialogs {
      *
      * @param won          whether to open the victory box instead of the defeat box
      * @param draw         whether the local result is a draw
-     * @param disconnected whether the game ended because the local player is no longer in the network session
+     * @param disconnected whether the local player is disconnected from the others
      */
     private void openLiveBox(boolean won, boolean draw, boolean disconnected) {
         ConsoleView console = this.games.findConsoleView();

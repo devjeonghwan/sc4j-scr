@@ -222,6 +222,7 @@ final class GameStarter {
 
     private final @NotNull ViewGeometry geometry;
     private final @NotNull RunPacing runPacing;
+    private final @NotNull LiveReplayWriter replayWriter;
     private final @NotNull ScoreScreens scoreScreens;
     /**
      * The run's build identity, which the desync dumps of network games name.
@@ -237,11 +238,13 @@ final class GameStarter {
      * @param contexts     the client resources
      * @param geometry     the geometry of the window, whose game screen size a game starts with
      * @param runPacing    creates the host tick clock of a game
+     * @param replayWriter writes the replay of the game that a started one replaces
      * @param scoreScreens the score screens, which disable Save Replay for a game with the original unit limits
      * @param build        the run's build identity, which the desync dumps of network games name
      */
     GameStarter(@NotNull SceneClient client, @NotNull ClientOptions options, @NotNull ClientGames games, @NotNull ClientContextSource contexts,
-                @NotNull ViewGeometry geometry, @NotNull RunPacing runPacing, @NotNull ScoreScreens scoreScreens, @NotNull String build) {
+                @NotNull ViewGeometry geometry, @NotNull RunPacing runPacing, @NotNull LiveReplayWriter replayWriter,
+                @NotNull ScoreScreens scoreScreens, @NotNull String build) {
         this.client   = client;
         this.options  = options;
         this.games    = games;
@@ -249,6 +252,7 @@ final class GameStarter {
 
         this.geometry     = geometry;
         this.runPacing    = runPacing;
+        this.replayWriter = replayWriter;
         this.scoreScreens = scoreScreens;
         this.build        = build;
     }
@@ -418,7 +422,8 @@ final class GameStarter {
 
     /**
      * Connects a session to the client resources before its start: the game writes its message lines from the first frame, which needs the text
-     * tables of its locale and the layout of the display.
+     * tables of its locale and the layout of the display. The recording of a game that the session replaces ends
+     * ({@link LiveReplayWriter#endRecording}).
      *
      * @param session the session
      * @throws IOException if the client resources cannot be opened
@@ -430,6 +435,11 @@ final class GameStarter {
         session.setMusicRotation(context.getMusicRotation());
         // A game that replaces a running one (a restart) keeps cheat flags of that game, else of the last game that ended.
         session.setPreviousCheatFlags(this.games.isLoaded() ? this.games.requireSession().getView().getCheatFlags() : context.getCheatFlags());
+
+        // A running game ends here, before the game that replaces it starts.
+        this.replayWriter.endRecording(this.games.findSession(), context.getLastReplayHeader());
+
+        session.setLastReplayHeader(context.getLastReplayHeader());
         session.setPlayerColorMode(context.getPlayerColorMode());
         session.setAudio(context.getAudio());
 
@@ -476,6 +486,12 @@ final class GameStarter {
                     setup.setTemplate(template);
                 } else if (request.getKind() == GlueGameRequest.Kind.USE_MAP_SETTINGS) {
                     setup.setHumanSlotComputers(request.getComputerRaces());
+                }
+
+                byte[] raceChoices = request.getRaceChoices();
+
+                if (raceChoices != null) {
+                    setup.setRaceChoices(raceChoices);
                 }
 
                 setup.setClassicLimits(!this.options.isExtendedUnitLimits());

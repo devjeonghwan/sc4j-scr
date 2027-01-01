@@ -38,6 +38,7 @@ final class SessionPlayback {
     private final @NotNull ReplayPlayback playback;
     private final @NotNull ReplaySeek seek;
 
+    private final @NotNull ClientInput input;
     private final @NotNull LocalInput localInput;
     private final @NotNull GlueState glueState;
     private final @NotNull GameDialogs dialogs;
@@ -69,6 +70,7 @@ final class SessionPlayback {
      * @param stage        the stage that shows the game
      * @param playback     the speed and the clock of the playback
      * @param seek         runs the requested seek
+     * @param input        the input of the client, which routes a pointer move that the game wrote
      * @param localInput   the input state that a frame reads
      * @param glueState    the menus, whose popup over a replay stops it
      * @param dialogs      the dialogs over the game, which pause a single-player game
@@ -78,14 +80,16 @@ final class SessionPlayback {
      * @param replayWriter writes the replay of a stopped game
      */
     SessionPlayback(@NotNull ClientOptions options, @NotNull ClientGames games, @NotNull ClientStage stage, @NotNull ReplayPlayback playback,
-                    @NotNull ReplaySeek seek, @NotNull LocalInput localInput, @NotNull GlueState glueState, @NotNull GameDialogs dialogs,
-                    @NotNull GameRequests requests, @NotNull GameExit exit, @NotNull EndNotice endNotice, @NotNull LiveReplayWriter replayWriter) {
+                    @NotNull ReplaySeek seek, @NotNull ClientInput input, @NotNull LocalInput localInput, @NotNull GlueState glueState,
+                    @NotNull GameDialogs dialogs, @NotNull GameRequests requests, @NotNull GameExit exit, @NotNull EndNotice endNotice,
+                    @NotNull LiveReplayWriter replayWriter) {
         this.options  = options;
         this.games    = games;
         this.stage    = stage;
         this.playback = playback;
         this.seek     = seek;
 
+        this.input      = input;
         this.localInput = localInput;
         this.glueState  = glueState;
         this.dialogs    = dialogs;
@@ -209,7 +213,7 @@ final class SessionPlayback {
         }
 
         if (this.games.requireSession().getEnd() == GameEnd.LEFT_NETWORK) {
-            // The local player is not in the network session (the waiting dialog's drop left it): the game runs no further frame, and
+            // The local player is no longer in the network session (the others or a faulty turn dropped it): the game runs no further frame, and
             // the disconnected box leads to the score screen.
             this.games.requireOutcomes().openDisconnected();
             this.playback.resetClock();
@@ -370,6 +374,8 @@ final class SessionPlayback {
             return FRAME_STOPPED;
         }
 
+        // The pointer move that a write of the moved bit owes.
+        this.input.routeWrittenMove();
         this.localInput.supplyView();
 
         boolean stepped = current.stepFrame(audible);

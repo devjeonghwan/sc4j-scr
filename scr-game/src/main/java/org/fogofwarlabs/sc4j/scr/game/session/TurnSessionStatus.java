@@ -7,6 +7,7 @@ import org.fogofwarlabs.sc4j.engine.session.*;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.function.IntSupplier;
 
@@ -108,6 +109,19 @@ final class TurnSessionStatus implements SessionStatus {
 
 
     /**
+     * Tests whether the status took the departure of a participant.
+     *
+     * @param peer the participant
+     * @return {@code true} if the participant departed, {@code false} otherwise
+     */
+    boolean hasDeparted(@NotNull LockstepPeer peer) {
+        DepartureLog log = this.departures;
+
+        return log != null && log.hasDeparted(peer);
+    }
+
+
+    /**
      * Starts the session of a game.
      *
      * @param game   the engine game
@@ -124,16 +138,20 @@ final class TurnSessionStatus implements SessionStatus {
      * nothing before the start of the session.
      *
      * @param tick the tick about to run
+     * @return the new departures of the turn exchange in their order, without the one that the transport reports for the local participant alone
      */
-    void takeDepartures(int tick) {
+    @NotNull List<@NotNull PeerDeparture> takeDepartures(int tick) {
         DepartureLog log = this.departures;
 
         if (log == null) {
-            return;
+            return List.of();
         }
+
+        List<PeerDeparture> taken = new ArrayList<>();
 
         for (PeerDeparture departure : this.exchange.takeDepartures()) {
             if (!log.hasDeparted(departure.getPeer())) {
+                taken.add(departure);
                 log.report(departure, tick);
             }
         }
@@ -141,7 +159,7 @@ final class TurnSessionStatus implements SessionStatus {
         PeerDeparture local = this.transport.findLocalDeparture();
 
         if (local == null || log.hasDeparted(local.getPeer())) {
-            return;
+            return taken;
         }
 
         if (local.getKind() != DepartureKind.DROPPED && local.getReason().getCode() == LiveGame.DROP_REASON.getCode()) {
@@ -149,6 +167,8 @@ final class TurnSessionStatus implements SessionStatus {
         }
 
         log.report(local, tick);
+
+        return taken;
     }
 
     /**

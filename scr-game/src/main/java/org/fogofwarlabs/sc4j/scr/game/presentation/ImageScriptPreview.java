@@ -68,7 +68,7 @@ public final class ImageScriptPreview implements AutoCloseable {
         this.game = Game.create(gameData,
                                 new GameMap(sourceState.getMap().getWidth(), sourceState.getMap().getHeight(),
                                             sourceState.getMap().getTileset(),
-                                            new int[sourceState.getMap().getWidth() * sourceState.getMap().getHeight()]),
+                                            new int[sourceState.getMap().getTileCount()]),
                                 sourceState.getRandom().getState());
 
         this.game.getSpriteSystem().initializeSpritePool(SPRITE_CAPACITY);

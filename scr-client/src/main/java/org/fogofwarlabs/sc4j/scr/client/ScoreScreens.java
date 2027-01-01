@@ -14,15 +14,14 @@ import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.core.FileNameUtils;
 import org.fogofwarlabs.sc4j.scr.core.GameSettings;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayHeader;
-import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplaySettings;
 import org.fogofwarlabs.sc4j.scr.data.format.text.LegacyTextUtils;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
-import org.fogofwarlabs.sc4j.scr.game.map.MapStringSection;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
 import org.fogofwarlabs.sc4j.scr.game.presentation.TimerTextUtils;
-import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
+import org.fogofwarlabs.sc4j.scr.game.session.LocalResult;
+import org.fogofwarlabs.sc4j.scr.game.state.GameContext;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -42,33 +41,18 @@ final class ScoreScreens {
      * The score screen's local player after a replay without a human record.
      */
     private static final int REPLAY_VIEWER_PLAYER = -1;
-    /**
-     * The maximum byte length retained for the next scenario name.
-     */
-    private static final int NEXT_SCENARIO_LENGTH = 31;
     private static final int MILLISECONDS_PER_SECOND = 1000;
 
     /**
-     * Decodes the bounded next-scenario map string.
+     * Decodes the next scenario name of the game context ({@link GameContext#getNextScenario()}).
      *
      * @param session the session of the ended game
      * @return the next-scenario name, or {@code null} when none is present
      */
     private static @Nullable String findNextScenario(@NotNull ClientSession session) {
-        ScrTriggerContext context = session.getView().getTriggerContext();
-        MapStringSection strings = session.getPresentation().getInterfaceLink().getMessageLines().getMapStringSection();
+        byte[] name = session.getView().getGameContext().getNextScenario();
 
-        if (context == null || strings == null || context.getNextScenarioString() == 0) {
-            return null;
-        }
-
-        byte[] name = strings.getStringBytes(context.getNextScenarioString());
-
-        if (name == null) {
-            return null;
-        }
-
-        return LegacyTextUtils.decode(name, 0, Math.min(name.length, NEXT_SCENARIO_LENGTH));
+        return name.length == 0 ? null : LegacyTextUtils.decode(name, 0, name.length);
     }
 
     /**
@@ -80,7 +64,7 @@ final class ScoreScreens {
      */
     private static @NotNull String @Nullable [] findForceNames(@NotNull ClientSession session, @Nullable ConsoleView console) {
         GameSettings settings = session.getView().getGameSettings();
-        boolean teamGame = settings instanceof ReplaySettings replay && replay.getTeamsEnabled() != 0;
+        boolean teamGame = session.getView().isTeamGame();
 
         if (settings == null || console == null ||
             !teamGame && (settings.getVictoryCondition() != 0 || settings.getCreateInitialUnits() != 0 || settings.getTournamentMode() != 0)) {
@@ -211,9 +195,9 @@ final class ScoreScreens {
 
     /**
      * Collects the score of the loaded game, saves its replay, closes the game and shows the score screen of the menus. Does nothing without a
-     * loaded game.
+     * loaded game. The score of a live game shows the result of the local player ({@link ClientSession#findLocalResult()}).
      *
-     * @param victory whether the local player won
+     * @param victory whether the outcome box showed a victory, which the menus continue from and the score of a replay shows
      */
     void show(boolean victory) {
         ClientSession session = this.games.findSession();
@@ -238,7 +222,7 @@ final class ScoreScreens {
                                             multiplayer,
                                             findForceNames(session, console),
                                             getLocalPlayer(session),
-                                            victory,
+                                            session.isLive() ? session.findLocalResult() == LocalResult.VICTORY : victory,
                                             model == null ? ScrRaceIds.TERRAN : model.getRace(),
                                             seconds);
 

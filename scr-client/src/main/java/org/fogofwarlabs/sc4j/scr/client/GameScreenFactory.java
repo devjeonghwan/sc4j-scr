@@ -186,8 +186,8 @@ final class GameScreenFactory {
 
     /**
      * Creates a {@link ScreenPointer} instance that gives the game screen ({@link GameScreen#getPointer}) the pointer the native scroll reads:
-     * the client's pointer while it is in the window ({@link #isPointerInWindow}), else no pointer ({@link ScrCameraDriver#NO_POINTER}).
-     * The game screen is laid out in window pixels ({@link #layOut}), the units of the client's pointer.
+     * the position of the pointer device while it is in the window ({@link #isPointerInWindow}), else no pointer
+     * ({@link ScrCameraDriver#NO_POINTER}). The game screen is laid out in window pixels ({@link #layOut}), the units of the client's pointer.
      *
      * @return the created {@link ScreenPointer} instance
      */
@@ -198,7 +198,9 @@ final class GameScreenFactory {
              */
             @Override
             public float getPointerX() {
-                return GameScreenFactory.this.isPointerInWindow() ? GameScreenFactory.this.pointer.getX() : ScrCameraDriver.NO_POINTER;
+                return GameScreenFactory.this.isPointerInWindow()
+                       ? GameScreenFactory.this.pointer.getMouse().getDeviceX()
+                       : ScrCameraDriver.NO_POINTER;
             }
 
             /**
@@ -206,14 +208,16 @@ final class GameScreenFactory {
              */
             @Override
             public float getPointerY() {
-                return GameScreenFactory.this.isPointerInWindow() ? GameScreenFactory.this.pointer.getY() : ScrCameraDriver.NO_POINTER;
+                return GameScreenFactory.this.isPointerInWindow()
+                       ? GameScreenFactory.this.pointer.getMouse().getDeviceY()
+                       : ScrCameraDriver.NO_POINTER;
             }
         };
     }
 
     /**
-     * Returns whether the native scroll reads the pointer: a position was reported and lies inside the client area while the window has the focus.
-     * An input script or a control moves the pointer of a hidden window, which never has the focus; a cursor outside the client area (an
+     * Returns whether the native scroll reads the pointer device: its position was reported and lies inside the client area while the window has the
+     * focus. An input script or a control moves the pointer of a hidden window, which never has the focus; a cursor outside the client area (an
      * unconfined cursor off the window) does not scroll.
      *
      * @return {@code true} if the pointer is in the window, {@code false} otherwise

@@ -105,7 +105,7 @@ final class ClassicMemoryViewTest {
 
         space.writeDword(tableEntry, POINTER);
         space.setExtendedDeaths(getDeathsOperand(imageField), 0, TriggerModifiers.SET_TO, POINTER);
-        space.setExtendedDeaths(getDeathsOperand(imageField), 0, TriggerModifiers.ADD, 2);
+        space.setExtendedDeaths(getDeathsOperand(imageField), 0, TriggerModifiers.ADD, POINTER + 2);
         space.writeDword(UNOBSERVED_STORAGE, 1);
 
         Assertions.assertEquals(0, space.readDword(tableEntry));

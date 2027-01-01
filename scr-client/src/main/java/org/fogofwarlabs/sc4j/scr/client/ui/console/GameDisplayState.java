@@ -331,6 +331,13 @@ public final class GameDisplayState {
     }
 
     /**
+     * @return {@code true} if the display refresh is initialized, {@code false} otherwise
+     */
+    public boolean isDisplayRefreshInitialized() {
+        return this.displayRefreshInitialized;
+    }
+
+    /**
      * @return {@code true} if local panel selection has been initialized, {@code false} otherwise
      */
     public boolean isPanelSelectionInitialized() {

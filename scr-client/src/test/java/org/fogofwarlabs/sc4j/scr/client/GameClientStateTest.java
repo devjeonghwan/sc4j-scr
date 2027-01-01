@@ -64,6 +64,40 @@ final class GameClientStateTest {
     }
 
     @Test
+    void enter_should_follow_a_written_chat_mode() throws SettingValuesException {
+        ScrClient client = this.scenario.createScrClient(HIDDEN_CLIENT_ARGUMENTS);
+        ChatPrompt prompt = client.chatPrompt;
+        InputEvent enter = InputEvent.createKey(InputEvent.Type.KEY_PRESSED, Key.ENTER, NO_MODIFIERS);
+
+        client.gameClientState.onKeyEvent(enter);
+
+        Assertions.assertEquals(ChatPrompt.MODE_SINGLE_PLAYER, prompt.getMode());
+
+        prompt.open("hello", ChatPrompt.MODE_SINGLE_PLAYER, false);
+        client.localInput.applyInterfaceWrite(0, ChatPrompt.MODE_CLOSED, 0, 0);
+
+        Assertions.assertTrue(prompt.isOpen(), "a written mode leaves the line");
+
+        // A mode written to closed makes Enter choose the mode again over the typed text.
+        client.gameClientState.onKeyEvent(enter);
+
+        Assertions.assertTrue(prompt.isOpen());
+        Assertions.assertEquals(ChatPrompt.MODE_SINGLE_PLAYER, prompt.getMode());
+
+        client.gameClientState.onKeyEvent(enter);
+
+        Assertions.assertFalse(prompt.isOpen(), "the open mode submits and closes the line");
+        Assertions.assertEquals(ChatPrompt.MODE_CLOSED, prompt.getMode());
+
+        // With a mode written over the closed line, Enter submits the empty line instead of opening it.
+        client.localInput.applyInterfaceWrite(0, ChatPrompt.MODE_ALL, 0, 0);
+        client.gameClientState.onKeyEvent(enter);
+
+        Assertions.assertFalse(prompt.isOpen());
+        Assertions.assertEquals(ChatPrompt.MODE_CLOSED, prompt.getMode());
+    }
+
+    @Test
     void chat_line_holds_an_editing_key_until_its_release_or_next_press() throws SettingValuesException {
         ScrClient client = this.scenario.createScrClient(HIDDEN_CLIENT_ARGUMENTS);
         GameClientState state = client.gameClientState;

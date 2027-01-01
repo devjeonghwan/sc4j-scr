@@ -170,7 +170,9 @@ final class WorldGraphics implements GlueState.GraphicsSelection, AutoCloseable 
     @NotNull WorldRenderer createRenderer(@NotNull ClientSession session) throws IOException {
         GameMap map = session.getView().getMap();
         IntUnaryOperator tileIds = session.getView().createTileReader();
-        int[] tiles = new int[map.getWidth() * map.getHeight()];
+        int mapWidth = session.getView().getShownMapWidth();
+        int mapHeight = session.getView().getShownMapHeight();
+        int[] tiles = new int[mapWidth * mapHeight];
 
         for (int tileIndex = 0; tileIndex < tiles.length; tileIndex++) {
             tiles[tileIndex] = tileIds.applyAsInt(tileIndex);
@@ -180,7 +182,7 @@ final class WorldGraphics implements GlueState.GraphicsSelection, AutoCloseable 
 
         try {
             created.loadMap(this.contexts.require().getResources(), session.getGameData().getGameDefinition().getContentDefinition(),
-                            map.getTileset(), map.getWidth(), map.getHeight(), tiles);
+                            map.getTileset(), mapWidth, mapHeight, tiles);
         } catch (IOException | RuntimeException exception) {
             created.close();
 

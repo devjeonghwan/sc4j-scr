@@ -15,6 +15,7 @@ import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.type.constant.ButtonSetIds;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
+import org.fogofwarlabs.sc4j.scr.game.presentation.LocalSelection;
 import org.fogofwarlabs.sc4j.scr.game.presentation.MessageLines;
 import org.fogofwarlabs.sc4j.scr.game.replay.GameSourceFile;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayRuntime;
@@ -82,7 +83,6 @@ final class LanEudSessionMapsTest {
     private static final int INSTRUCTION_LIMIT = 100_000;
     private static final int LOCAL_PLAYER = 0;
     private static final int SINGLE_PLAYER_SEED = 0x12345678;
-    private static final int SELECTION_CAPACITY = 12;
 
     /**
      * The classic address of the session's turns in transit.
@@ -613,7 +613,7 @@ final class LanEudSessionMapsTest {
         LocalInterfaceState localInterface = game.getInterfaceLink().getLocalInterface();
 
         localInterface.startInterfaceTick(0);
-        localInterface.setInterfaceSelection(new int[SELECTION_CAPACITY]);
+        localInterface.setInterfaceSelection(new int[LocalSelection.CAPACITY], LocalSelection.EMPTY_SLOT);
         localInterface.setPortraitRefresh(1);
         localInterface.setStallStamp(0);
         localInterface.setChatLabel(new byte[LocalInterfaceState.CHAT_LABEL_SIZE]);

@@ -84,6 +84,17 @@ final class WindowPointerTest {
     }
 
     @Test
+    void a_written_position_does_not_scroll() throws SettingValuesException {
+        WindowPointer pointer = createPointer(true);
+
+        pointer.setPosition(WIDTH, 0);
+        pointer.getMouse().store(0, 0);
+
+        Assertions.assertTrue(pointer.isWithin(WIDTH, HEIGHT));
+        Assertions.assertFalse(pointer.isScrolling(true, WIDTH, HEIGHT), "the device lies outside the area");
+    }
+
+    @Test
     void a_pointer_without_a_reported_position_does_not_scroll() throws SettingValuesException {
         WindowPointer pointer = new WindowPointer(ClientLaunchScenario.createOptions(), () -> true, () -> true);
 

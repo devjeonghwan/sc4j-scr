@@ -40,7 +40,10 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
-import java.util.*;
+import java.util.ArrayDeque;
+import java.util.Arrays;
+import java.util.HexFormat;
+import java.util.List;
 import java.util.function.IntSupplier;
 
 /**
@@ -1361,6 +1364,8 @@ public final class LanLobby implements ScrGameRoom {
         }
 
         SavedGamePlayers players = new SavedGamePlayers();
+
+        players.setStartSlots(this.startBytes);
 
         for (int index = 0; index < PlayerTable.PLAYABLE_PLAYER_SLOTS; index++) {
             MeleeGameSetup.PlayerRecord record = this.table.getRecord(index);

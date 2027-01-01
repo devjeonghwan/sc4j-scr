@@ -7,9 +7,7 @@ import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
 import org.fogofwarlabs.sc4j.net.NetworkAddress;
 import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandIds;
-import org.fogofwarlabs.sc4j.scr.game.session.LiveGame;
-import org.fogofwarlabs.sc4j.scr.game.session.NativeWaitPolicy;
-import org.fogofwarlabs.sc4j.scr.game.session.NetworkPeerUtils;
+import org.fogofwarlabs.sc4j.scr.game.session.*;
 import org.fogofwarlabs.sc4j.scr.net.discovery.LanRecord;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderPacket;
 import org.fogofwarlabs.sc4j.scr.net.provider.ProviderPeer;
@@ -39,6 +37,7 @@ final class LanTurnTransportTest {
     private static final int CLOCK_BASE = 10_000_000;
     private static final int HOST_PLAYER = 0;
     private static final int JOINER_PLAYER = 1;
+    private static final int SECOND_JOINER_PLAYER = 2;
     private static final int MAXIMUM_PLAYERS = 3;
     private static final int JOIN_STEPS = 20;
 
@@ -67,6 +66,10 @@ final class LanTurnTransportTest {
      * A little more than the countdown's second.
      */
     private static final int COUNTDOWN_STEP_MILLISECONDS = 1001;
+    /**
+     * The clock of a game's waiting dialog values.
+     */
+    private static final int GAME_CLOCK = 500_000;
 
     private static final int INITIAL_TURNS = 3;
     private static final int FRAME_MILLISECONDS = 42;
@@ -107,6 +110,73 @@ final class LanTurnTransportTest {
         private Datagram(@NotNull NetworkAddress source, @NotNull ProviderPacket packet) {
             this.source = source;
             this.packet = packet;
+        }
+    }
+
+    /**
+     * The waiting dialog's values of a game, on a clock the test sets.
+     */
+    private static final class MemoryWaitDialogValues implements WaitDialogValues {
+        private int count;
+        private int closeStamp;
+
+        private int clock;
+
+        /**
+         * Creates a {@link MemoryWaitDialogValues} instance whose last countdown reached 0.
+         */
+        private MemoryWaitDialogValues() {
+            this.count      = 0;
+            this.closeStamp = 0;
+
+            this.clock = 0;
+        }
+
+        /**
+         * @return the seconds of the running or last countdown, an unsigned DWORD
+         */
+        @Override
+        public int getCount() {
+            return this.count;
+        }
+
+        /**
+         * Sets the seconds of the countdown.
+         *
+         * @param seconds the seconds
+         */
+        @Override
+        public void setCount(int seconds) {
+            this.count = seconds;
+        }
+
+        /**
+         * @return the stamp of the last close on the clock of {@link #readClock}
+         */
+        @Override
+        public int getCloseStamp() {
+            return this.closeStamp;
+        }
+
+        /**
+         * Sets the stamp of the last close.
+         *
+         * @param stamp the stamp on the clock of {@link #readClock}
+         */
+        @Override
+        public void setCloseStamp(int stamp) {
+            this.closeStamp = stamp;
+        }
+
+        /**
+         * Reads the millisecond clock of the close stamp.
+         *
+         * @param now the time of the transport's clock, for values without a clock of their own
+         * @return the low 32 bits of the clock
+         */
+        @Override
+        public int readClock(long now) {
+            return this.clock;
         }
     }
 
@@ -383,6 +453,21 @@ final class LanTurnTransportTest {
     }
 
     /**
+     * Creates the host's transport and receives the first turn of the host and the joiner.
+     */
+    private @NotNull LanTurnTransport receiveFirstTurns() {
+        LanTurnTransport transport = new LanTurnTransport(this.host, this::deliver);
+
+        this.host.sendTurn(new byte[]{ReplayCommandIds.KEEP_ALIVE});
+        this.joiner.sendTurn(new byte[]{ReplayCommandIds.KEEP_ALIVE});
+        this.deliver();
+
+        Assertions.assertNotNull(transport.receiveTurns());
+
+        return transport;
+    }
+
+    /**
      * Lets the joiners go silent after one complete turn and runs the host's waiting dialog down to zero.
      *
      * @param transport the host's transport
@@ -416,6 +501,29 @@ final class LanTurnTransportTest {
         Assertions.assertEquals(0, getCountdownSeconds(transport));
     }
 
+    private int countWaitingDatagrams() {
+        return this.inboxes.values().stream().mapToInt(ArrayDeque::size).sum();
+    }
+
+    /**
+     * Checks that the host is still in its session and completes its next turn without another player.
+     *
+     * @param transport the host's transport, the departures of the others taken
+     */
+    private void assertHostPlaysAlone(@NotNull LanTurnTransport transport) {
+        Assertions.assertEquals(HOST_PLAYER, this.host.getLocalId());
+        Assertions.assertFalse(transport.hasLeft());
+        Assertions.assertNull(transport.findLocalDeparture());
+
+        transport.sendTurn(new byte[]{ReplayCommandIds.KEEP_ALIVE});
+
+        List<PeerTurn> turns = transport.receiveTurns();
+
+        Assertions.assertNotNull(turns);
+        Assertions.assertEquals(List.of(HOST_PLAYER), turns.stream().map(turn -> turn.getPeer().getNumber()).toList());
+        Assertions.assertEquals(NO_COUNTDOWN, getCountdownSeconds(transport));
+    }
+
     /**
      * Checks the count at which the host's waiting dialog opens while the joiner's turn is late, then sends the turn, which closes the dialog.
      *
@@ -436,7 +544,6 @@ final class LanTurnTransportTest {
         Assertions.assertNotNull(transport.receiveTurns());
         Assertions.assertEquals(NO_COUNTDOWN, getCountdownSeconds(transport));
     }
-
 
     @Test
     void cleared_wait_opens_the_dialog_after_the_full_delay_with_the_full_countdown() {
@@ -619,7 +726,7 @@ final class LanTurnTransportTest {
     }
 
     @Test
-    void drop_press_of_a_responding_minority_leaves_the_game() {
+    void drop_press_of_a_responding_minority_drops_the_others_locally_and_the_game_goes_on() {
         this.joinClients();
         this.joinSecondClient();
 
@@ -629,22 +736,32 @@ final class LanTurnTransportTest {
 
         this.waitForSilentJoiners(transport, List.of(this.joiner, this.secondJoiner));
 
-        Assertions.assertNull(transport.findLocalDeparture());
+        int waiting = this.countWaitingDatagrams();
 
-        // One of three players responds: the press leaves instead of dropping the two others.
+        // One of three players responds: the press disconnects it from the two others.
         transport.dropWaitingPeers();
 
-        PeerDeparture departure = transport.findLocalDeparture();
-
-        Assertions.assertNotNull(departure);
-        Assertions.assertEquals(DepartureKind.LEFT, departure.getKind());
-        Assertions.assertEquals(LiveGame.DROP_REASON.getCode(), departure.getReason().getCode());
-        Assertions.assertSame(NetworkPeerUtils.getPeer(HOST_PLAYER), departure.getPeer());
-        Assertions.assertTrue(transport.hasLeft());
+        Assertions.assertEquals(waiting, this.countWaitingDatagrams(), "the drop sends nothing");
+        Assertions.assertEquals(DisconnectResult.DISCONNECTED, transport.takeDisconnectResult());
 
         for (ProviderPeer peer : this.host.getPeers()) {
-            Assertions.assertEquals(0, peer.getFlags() & FLAG_DEPARTED, "the others are not dropped");
+            Assertions.assertEquals(FLAG_DEPARTED, peer.getFlags() & FLAG_DEPARTED);
+            Assertions.assertEquals(LiveGame.DROP_REASON.getCode(), peer.getDepartureReason());
         }
+
+        List<PeerTurn> turns = transport.receiveTurns();
+
+        Assertions.assertNotNull(turns);
+        Assertions.assertEquals(Set.of(HOST_PLAYER, JOINER_PLAYER, SECOND_JOINER_PLAYER),
+                                new HashSet<>(turns.stream().map(turn -> turn.getPeer().getNumber()).toList()));
+
+        for (PeerTurn turn : turns) {
+            if (turn.getPeer().getNumber() != HOST_PLAYER) {
+                Assertions.assertArrayEquals(new byte[]{LEAVE_GAME, DROPPED_REASON}, turn.getTurn());
+            }
+        }
+
+        this.assertHostPlaysAlone(transport);
     }
 
     @Test
@@ -670,6 +787,52 @@ final class LanTurnTransportTest {
             Assertions.assertEquals(LiveGame.DROP_REASON.getCode(), departure.getReason().getCode());
             Assertions.assertEquals(0, this.host.getPeers().getFirst().getFlags() & FLAG_DEPARTED, "the other player is not dropped");
         }
+    }
+
+    @Test
+    void faulty_player_of_a_step_is_dropped_by_the_other_half() {
+        this.joinClients();
+
+        LanTurnTransport transport = this.receiveFirstTurns();
+
+        transport.dropFaultyPlayers(List.of(NetworkPeerUtils.getPeer(JOINER_PLAYER)));
+
+        Assertions.assertEquals(DisconnectResult.HALF_DROPPED, transport.takeDisconnectResult());
+        Assertions.assertNull(transport.takeDisconnectResult());
+        Assertions.assertFalse(transport.hasLeft());
+
+        transport.sendTurn(new byte[]{ReplayCommandIds.KEEP_ALIVE});
+
+        List<PeerTurn> turns = transport.receiveTurns();
+
+        Assertions.assertNotNull(turns);
+        Assertions.assertArrayEquals(new byte[]{LEAVE_GAME, DROPPED_REASON}, turns.getFirst().getTurn());
+    }
+
+    @Test
+    void faulty_majority_of_a_step_drops_the_others_locally_and_the_game_goes_on() {
+        this.joinClients();
+
+        LanTurnTransport transport = this.receiveFirstTurns();
+
+        transport.dropFaultyPlayers(List.of(NetworkPeerUtils.getPeer(JOINER_PLAYER), NetworkPeerUtils.getPeer(HOST_PLAYER)));
+
+        Assertions.assertEquals(DisconnectResult.DISCONNECTED, transport.takeDisconnectResult());
+        Assertions.assertEquals(FLAG_DEPARTED, this.host.getPeers().getFirst().getFlags() & FLAG_DEPARTED);
+
+        transport.sendTurn(new byte[]{ReplayCommandIds.KEEP_ALIVE});
+
+        List<PeerTurn> turns = transport.receiveTurns();
+
+        Assertions.assertNotNull(turns);
+        Assertions.assertArrayEquals(new byte[]{LEAVE_GAME, DROPPED_REASON}, turns.getFirst().getTurn());
+
+        // A faulty turn of the player alone drops no one else.
+        transport.dropFaultyPlayers(List.of(NetworkPeerUtils.getPeer(HOST_PLAYER)));
+
+        Assertions.assertEquals(DisconnectResult.DISCONNECTED, transport.takeDisconnectResult());
+
+        this.assertHostPlaysAlone(transport);
     }
 
     @Test
@@ -862,6 +1025,42 @@ final class LanTurnTransportTest {
         Assertions.assertEquals(DepartureKind.DROPPED, departures.getFirst().getKind());
         Assertions.assertEquals(LiveGame.DROP_REASON.getCode(), departures.getFirst().getReason().getCode());
         Assertions.assertEquals(List.of(), transport.takeDepartures());
+    }
+
+    @Test
+    void waiting_dialog_should_count_in_the_values_of_the_game() {
+        this.joinClients();
+
+        LanTurnTransport transport = new LanTurnTransport(this.host, this::deliver);
+        LockstepPeer joinerPeer = NetworkPeerUtils.getPeer(JOINER_PLAYER);
+        MemoryWaitDialogValues values = new MemoryWaitDialogValues();
+
+        transport.setWaitDialogValues(values);
+        this.host.sendTurn(new byte[]{ReplayCommandIds.KEEP_ALIVE});
+        this.joiner.sendTurn(new byte[]{ReplayCommandIds.KEEP_ALIVE});
+        this.deliver();
+
+        Assertions.assertNotNull(transport.receiveTurns());
+
+        // The dialog closed just now with the count 0, so the next one starts at 0 and enables the drop at once.
+        values.clock      = GAME_CLOCK;
+        values.closeStamp = GAME_CLOCK;
+
+        this.silent.add(JOINER);
+        this.host.sendTurn(new byte[]{ReplayCommandIds.KEEP_ALIVE});
+
+        this.now += WAIT_DELAY_MILLISECONDS;
+
+        Assertions.assertNull(transport.receiveTurns());
+        Assertions.assertEquals(0, getCountdownSeconds(transport));
+        Assertions.assertTrue(transport.findWaitingState().canRequestDrop(joinerPeer));
+
+        values.clock += WAIT_DELAY_MILLISECONDS;
+
+        transport.dropWaitingPeers();
+
+        Assertions.assertNotNull(transport.receiveTurns());
+        Assertions.assertEquals(GAME_CLOCK + WAIT_DELAY_MILLISECONDS, values.closeStamp);
     }
 
     /**

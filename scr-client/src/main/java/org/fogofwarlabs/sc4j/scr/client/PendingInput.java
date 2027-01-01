@@ -102,6 +102,7 @@ final class PendingInput {
      */
     void movePointer(float x, float y) {
         this.pointer.setPosition(x, y);
+
         this.routePointer();
     }
 }

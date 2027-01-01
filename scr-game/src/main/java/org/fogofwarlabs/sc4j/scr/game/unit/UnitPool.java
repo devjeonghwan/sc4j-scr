@@ -1252,7 +1252,7 @@ public final class UnitPool {
     }
 
     /**
-     * @return the classic event bytes DWORD of every slot ({@link Unit#getClassicEventBytes()})
+     * @return the three classic event bytes of every slot ({@link Unit#getClassicEventBytes()})
      */
     @NotNull IntColumn getClassicEventBytes() {
         return this.requireSlots().classicEventBytes;
@@ -2404,7 +2404,6 @@ public final class UnitPool {
      * @param unit  the allocated unit, still recorded under its previous owner
      * @param owner the new owner from {@code 0} through {@code 11}
      * @throws IllegalArgumentException if the unit or owner is outside this pool
-     * @throws IllegalStateException    if the unit is not linked in its owner's list
      */
     public void moveToOwnerList(@NotNull Unit unit, int owner) {
         int poolIndex = unit.getIndex();
@@ -2413,16 +2412,30 @@ public final class UnitPool {
             throw Exceptions.newIllegalArgumentException("The native owner transfer is outside this pool.");
         }
 
+        this.unlinkFromOwnerList(unit);
+
+        int previousFirst = this.firstOwnerIndices[owner];
+
+        this.nextOwnerIndices[poolIndex] = previousFirst;
+
+        if (previousFirst != 0) {
+            this.previousOwnerIndices[previousFirst] = poolIndex;
+        }
+
+        this.firstOwnerIndices[owner] = poolIndex;
+    }
+
+    /**
+     * Unlinks a unit from its owner list and clears its links. The head of the list its owner field names moves on only when it is the unit, so a
+     * unit whose owner field changed without its list keeps both heads.
+     */
+    private void unlinkFromOwnerList(@NotNull Unit unit) {
+        int poolIndex = unit.getIndex();
+        int owner = unit.getOwnerIndex();
         int previous = this.previousOwnerIndices[poolIndex];
         int next = this.nextOwnerIndices[poolIndex];
 
-        if (previous == 0) {
-            if (this.firstOwnerIndices[unit.getOwnerIndex()] != poolIndex) {
-                throw Exceptions.newIllegalStateException("The unit is not linked in its owner's list.");
-            }
-
-            this.firstOwnerIndices[unit.getOwnerIndex()] = next;
-        } else {
+        if (previous != 0) {
             this.nextOwnerIndices[previous] = next;
         }
 
@@ -2430,16 +2443,12 @@ public final class UnitPool {
             this.previousOwnerIndices[next] = previous;
         }
 
-        int previousFirst = this.firstOwnerIndices[owner];
-
-        this.previousOwnerIndices[poolIndex] = 0;
-        this.nextOwnerIndices[poolIndex]     = previousFirst;
-
-        if (previousFirst != 0) {
-            this.previousOwnerIndices[previousFirst] = poolIndex;
+        if (this.firstOwnerIndices[owner] == poolIndex) {
+            this.firstOwnerIndices[owner] = next;
         }
 
-        this.firstOwnerIndices[owner] = poolIndex;
+        this.nextOwnerIndices[poolIndex]     = 0;
+        this.previousOwnerIndices[poolIndex] = 0;
     }
 
     /**
@@ -2705,21 +2714,7 @@ public final class UnitPool {
             this.previousCreatedIndices[next] = previous;
         }
 
-        previous = this.previousOwnerIndices[index];
-        next     = this.nextOwnerIndices[index];
-
-        if (previous == 0) {
-            this.firstOwnerIndices[unit.getOwnerIndex()] = next;
-        } else {
-            this.nextOwnerIndices[previous] = next;
-        }
-
-        if (next != 0) {
-            this.previousOwnerIndices[next] = previous;
-        }
-
-        this.previousOwnerIndices[index] = 0;
-        this.nextOwnerIndices[index]     = 0;
+        this.unlinkFromOwnerList(unit);
 
         int first = this.firstDeadIndex;
 

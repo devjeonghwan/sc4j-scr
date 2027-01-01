@@ -21,14 +21,10 @@ import org.fogofwarlabs.sc4j.engine.profile.ProfileSection;
 import org.fogofwarlabs.sc4j.engine.profile.ProfileSource;
 import org.fogofwarlabs.sc4j.engine.resource.audio.SoundCodecs;
 import org.fogofwarlabs.sc4j.engine.session.*;
-import org.fogofwarlabs.sc4j.engine.simulation.Simulation;
-import org.fogofwarlabs.sc4j.engine.simulation.SimulationDriver;
-import org.fogofwarlabs.sc4j.engine.simulation.SimulationState;
-import org.fogofwarlabs.sc4j.engine.simulation.StatePart;
-import org.fogofwarlabs.sc4j.engine.simulation.TickEffects;
-import org.fogofwarlabs.sc4j.engine.simulation.TickListener;
+import org.fogofwarlabs.sc4j.engine.simulation.*;
 import org.fogofwarlabs.sc4j.scr.client.audio.ClientAudio;
 import org.fogofwarlabs.sc4j.scr.client.audio.ClientSoundPlayback;
+import org.fogofwarlabs.sc4j.scr.client.audio.Music;
 import org.fogofwarlabs.sc4j.scr.client.audio.ScrSoundPlayer;
 import org.fogofwarlabs.sc4j.scr.client.glue.lobby.FileBrowserScreen;
 import org.fogofwarlabs.sc4j.scr.client.ui.PlayerColorMode;
@@ -38,6 +34,7 @@ import org.fogofwarlabs.sc4j.scr.client.ui.console.ScrDisplayPanels;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.ForceNamesUtils;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.GluText;
 import org.fogofwarlabs.sc4j.scr.client.world.ClientCamera;
+import org.fogofwarlabs.sc4j.scr.client.world.GameViewport;
 import org.fogofwarlabs.sc4j.scr.client.world.ScrGameView;
 import org.fogofwarlabs.sc4j.scr.client.world.ScrPresentation;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
@@ -52,7 +49,10 @@ import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrSoundFiles;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
-import org.fogofwarlabs.sc4j.scr.game.player.*;
+import org.fogofwarlabs.sc4j.scr.game.player.LocalPlayerIds;
+import org.fogofwarlabs.sc4j.scr.game.player.PlayerColorRows;
+import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
+import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
 import org.fogofwarlabs.sc4j.scr.game.presentation.*;
 import org.fogofwarlabs.sc4j.scr.game.replay.*;
 import org.fogofwarlabs.sc4j.scr.game.save.SaveGameFile;
@@ -81,6 +81,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
@@ -127,10 +128,6 @@ public final class ClientSession implements AutoCloseable {
      */
     private static final int INSTRUCTION_LIMIT = 100000;
 
-    /**
-     * The time the stall stamp lies before the interface clock at a start, in milliseconds.
-     */
-    private static final int STALL_STAMP_OFFSET_MILLISECONDS = 120000;
     /**
      * The milliseconds of a second, for the {@code time(0)} values of the commands and replays.
      */
@@ -789,7 +786,7 @@ public final class ClientSession implements AutoCloseable {
      * @param localInterface the local interface
      */
     private static void resetSelectionPanels(@NotNull LocalInterfaceState localInterface) {
-        localInterface.setInterfaceSelection(new int[InterfaceSelection.CAPACITY]);
+        localInterface.setInterfaceSelection(new int[InterfaceSelection.CAPACITY], LocalSelection.EMPTY_SLOT);
         localInterface.setPortraitRefresh(1);
         localInterface.setStatusPanelCache(new int[LocalInterfaceState.STATUS_PANEL_CACHE_DWORDS]);
     }
@@ -895,6 +892,7 @@ public final class ClientSession implements AutoCloseable {
      * The cheat flags of the previous game of the client process, of which each start of the session keeps {@link GameCheats#KEPT_FLAGS}.
      */
     private int previousCheatFlags;
+    private @NotNull LastReplayHeader lastReplayHeader;
     /**
      * The client's player colour mode, which the chat names and the HD team colours follow.
      */
@@ -1016,11 +1014,10 @@ public final class ClientSession implements AutoCloseable {
         this.placements             = List.copyOf(this.mapFile.getUnits());
         this.initializationRequests = GameLoader.createInitializationLedger(replay.getHeader().getSettings(), this.mapFile);
 
-        this.state             = ReplayLoaderUtils.createReplayInspectionState(replay, this.mapFile, this.gameData);
-        this.view              = new ScrGameView(this.state, installation.getResources());
-        this.presentation      = new ScrPresentation(this.state);
-        this.camera            = new ClientCamera(this.state.getMap().getWidth() * TerrainTileset.TILE_SIZE,
-                                                  this.state.getMap().getHeight() * TerrainTileset.TILE_SIZE);
+        this.state        = ReplayLoaderUtils.createReplayInspectionState(replay, this.mapFile, this.gameData);
+        this.view         = new ScrGameView(this.state, installation.getResources());
+        this.presentation = new ScrPresentation(this.state);
+        this.camera       = new ClientCamera(this.state.getMap().getPixelWidth(), this.state.getMap().getPixelHeight());
 
         this.state.getInterfaceLink().loadColors(installation.getResources(), this.mapFile.getTileset());
 
@@ -1046,6 +1043,7 @@ public final class ClientSession implements AutoCloseable {
 
         this.musicRotation      = new MusicRotation();
         this.previousCheatFlags = 0;
+        this.lastReplayHeader   = new LastReplayHeader();
         this.playerColorMode    = new PlayerColorMode();
 
         this.screenWidth  = StartScreenUtils.DEFAULT_SCREEN_WIDTH;
@@ -1635,10 +1633,24 @@ public final class ClientSession implements AutoCloseable {
 
         if (paused) {
             this.pausedMode = timing.getMode();
-            timing.configure(timing.getSpeedIndex(), timing.getFactor(), PAUSED_TIMING_MODE);
+            this.configureTiming(timing, timing.getSpeedIndex(), timing.getFactor(), PAUSED_TIMING_MODE);
         } else if (this.pausedMode == PLAYING_TIMING_MODE) {
-            timing.configure(timing.getSpeedIndex(), timing.getFactor(), PLAYING_TIMING_MODE);
+            this.configureTiming(timing, timing.getSpeedIndex(), timing.getFactor(), PLAYING_TIMING_MODE);
         }
+    }
+
+    /**
+     * Rebuilds the speed configuration of the shown replay ({@link GameSpeed#configure}) and refreshes the display of the local interface.
+     *
+     * @param timing  the speed configuration
+     * @param setting the speed setting
+     * @param factor  the factor
+     * @param mode    the mode byte
+     */
+    private void configureTiming(@NotNull GameSpeed timing, int setting, int factor, int mode) {
+        timing.configure(setting, factor, mode);
+
+        this.state.getInterfaceLink().requestDisplayRefresh();
     }
 
     /**
@@ -1700,6 +1712,16 @@ public final class ClientSession implements AutoCloseable {
      */
     public void setPreviousCheatFlags(int previousCheatFlags) {
         this.previousCheatFlags = previousCheatFlags;
+    }
+
+    /**
+     * Sets the header fields the last replay and the last game of the client process left, which the header of a live game shows
+     * ({@link ReplayInitialization#setLastReplayHeader}). A session that is not given them starts as the first game of a process.
+     *
+     * @param lastReplayHeader the header fields of the client process
+     */
+    public void setLastReplayHeader(@NotNull LastReplayHeader lastReplayHeader) {
+        this.lastReplayHeader = lastReplayHeader;
     }
 
     /**
@@ -1874,12 +1896,10 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * @return the race the game music starts with ({@link ReplayInitialization#findMusicRace}), or {@link ReplayInitialization#NO_MUSIC_RACE}
+     * @return the first track of the game's music ({@link GameContext#getMusicTrack()}), or {@link Music#NONE} before the runtime exists
      */
-    public int getMusicRace() {
-        ReplayRuntime current = this.runtime;
-
-        return current == null ? ReplayInitialization.NO_MUSIC_RACE : current.getInitialization().findMusicRace(this.state.getPlayerTable());
+    public int getMusicTrack() {
+        return this.runtime == null ? Music.NONE : this.state.getGameContext().getMusicTrack();
     }
 
     /**
@@ -2005,11 +2025,17 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * @return the local human's player slot (owner and start slot)
+     * Returns the player whose units the interface shows as the local human's own ({@link LocalPlayerIds#getLocalPlayer()}): the owner of the local
+     * human's units ({@link LiveGame#getLocalPlayer()}) unless the game's map set another player.
+     *
+     * @return the local player
      * @throws IllegalStateException if this session has no live game
      */
     public int getLocalPlayer() {
-        return this.requireLiveGame().getLocalPlayer();
+        int player = this.state.getInterfaceLink().getLocalPlayerIds().getLocalPlayer();
+        int commandPlayer = this.requireLiveGame().getLocalPlayer();
+
+        return player == LocalPlayerIds.NONE ? commandPlayer : player;
     }
 
     /**
@@ -2043,6 +2069,21 @@ public final class ClientSession implements AutoCloseable {
      */
     public int getLiveOutcome() {
         return this.requireLiveGame().getLocalOutcome();
+    }
+
+    /**
+     * @return the result of the game for the local player ({@link LiveGame#findLocalResult})
+     * @throws IllegalStateException if this session has no live game
+     */
+    public @NotNull LocalResult findLocalResult() {
+        return this.requireLiveGame().findLocalResult(this.state);
+    }
+
+    /**
+     * @return {@code true} if the last drop of stalled players disconnected the local player from the others ({@link DisconnectResult#DISCONNECTED}), {@code false} otherwise
+     */
+    public boolean isDisconnected() {
+        return this.state.getGameContext().getDisconnectResult() == DisconnectResult.DISCONNECTED.getValue();
     }
 
     /**
@@ -2127,6 +2168,15 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
+     * Publishes the waiting-for-players countdown in the local interface state ({@link LiveGame#publishWaitCountdown()}).
+     */
+    public void publishNetworkWaitCountdown() {
+        if (this.liveGame != null) {
+            this.liveGame.publishWaitCountdown();
+        }
+    }
+
+    /**
      * @return {@code true} if the waiting dialog's Drop Players may drop a player ({@link LiveGame#canDropWaitingPlayers}), {@code false} otherwise
      */
     public boolean canDropNetworkWaitingPlayers() {
@@ -2182,12 +2232,12 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
-     * @return {@code true} if a network game has its template teams option set, {@code false} otherwise
+     * @return {@code true} if a network game has its teams option set, {@code false} otherwise
      */
     public boolean isTeamGame() {
         LiveGame game = this.liveGame;
 
-        return game != null && game.isNetworkGame() && game.getSetup().getTemplateOptions()[GameTemplate.TEAMS] != 0;
+        return game != null && game.isNetworkGame() && this.state.isTeamGame();
     }
 
     /**
@@ -2195,9 +2245,9 @@ public final class ClientSession implements AutoCloseable {
      * @throws IllegalStateException if this session has no live game
      */
     public boolean areAlliancesAllowed() {
-        int[] options = this.requireLiveGame().getSetup().getTemplateOptions();
+        this.requireLiveGame();
 
-        return PlayerRelations.areAlliancesAllowed(options[GameTemplate.ALLIES], options[GameTemplate.TOURNAMENT]);
+        return this.state.areAlliancesAllowed();
     }
 
     /**
@@ -2205,7 +2255,7 @@ public final class ClientSession implements AutoCloseable {
      * @throws IllegalStateException if this session has no live game
      */
     public int @NotNull [] getLocalAlliances() {
-        int local = this.requireLiveGame().getLocalPlayer();
+        int local = this.getLocalPlayer();
         int[] alliances = new int[PlayerTable.PLAYER_SLOTS];
 
         for (int player = 0; player < alliances.length; player++) {
@@ -2220,7 +2270,7 @@ public final class ClientSession implements AutoCloseable {
      * @throws IllegalStateException if this session has no live game
      */
     public int getLocalSharedVision() {
-        return this.state.getPlayerTable().requirePlayerRelations().getSharedVision(this.requireLiveGame().getLocalPlayer()) & SHARED_VISION_MASK;
+        return this.state.getPlayerTable().requirePlayerRelations().getSharedVision(this.getLocalPlayer()) & SHARED_VISION_MASK;
     }
 
     /**
@@ -2233,7 +2283,7 @@ public final class ClientSession implements AutoCloseable {
             return false;
         }
 
-        if (game.getSetup().getGameType() == GameTemplate.TYPE_TOP_VS_BOTTOM) {
+        if (this.state.getGameContext().getGameType() == GameTemplate.TYPE_TOP_VS_BOTTOM) {
             return true;
         }
 
@@ -2270,7 +2320,7 @@ public final class ClientSession implements AutoCloseable {
         int now = (int) this.getInterfaceTime();
 
         localInterface.startInterfaceTick(now);
-        localInterface.setStallStamp(now - STALL_STAMP_OFFSET_MILLISECONDS);
+        localInterface.startStallStamp(now);
     }
 
     /**
@@ -2392,8 +2442,10 @@ public final class ClientSession implements AutoCloseable {
         Game game = created.getGame();
 
         created.setScreenSize(this.screenWidth, this.screenHeight);
+        game.getInterfaceLink().getLocalDisplay().setInterfaceSize(this.camera.getViewport().getInterfaceWidth(), GameViewport.INTERFACE_HEIGHT);
         created.setHostTickSource(timing);
         created.getInitialization().setPreviousCheatFlags(this.previousCheatFlags);
+        created.getInitialization().setLastReplayHeader(this.lastReplayHeader);
 
         if (this.liveGame == null && this.interactiveReplay) {
             created.useReplayLocalPlayer();
@@ -2418,6 +2470,7 @@ public final class ClientSession implements AutoCloseable {
 
         if (this.textTables != null) {
             this.textTables.install(messageLines);
+            this.storeForceNames(game.getGameContext(), this.textTables);
         }
 
         ColorTables colors = game.getInterfaceLink().getColorTables();
@@ -2462,6 +2515,22 @@ public final class ClientSession implements AutoCloseable {
         game.getInterfaceLink().setDisplayRefreshListener(new ScrDisplayPanels(this.getResources()));
 
         created.setPlaybackControl(this.playbackControl);
+    }
+
+    /**
+     * Stores the localized default name of every force that the map does not name in a game context.
+     *
+     * @param context the game context
+     * @param tables  the localized texts
+     */
+    private void storeForceNames(@NotNull GameContext context, @NotNull TextTables tables) {
+        for (int force = 0; force < PlayerTable.FORCE_COUNT; force++) {
+            if (this.getForceName(force) == null) {
+                String name = ForceNamesUtils.resolveForceName(tables.getNetwork()::get, false, null, force + 1);
+
+                context.setForceName(force, name.getBytes(StandardCharsets.UTF_8));
+            }
+        }
     }
 
     /**
@@ -2690,13 +2759,13 @@ public final class ClientSession implements AutoCloseable {
      * snapshot of the replay player's timeline, also at the replay's end, and the seek runs the replay's own frames from there, without the game
      * loops the playback ran paused. The restored game shows its captured vision and message lines, and the session drops what it derived from
      * the later loops: their queued effects. What the viewer chose carries over, as at a restart: the local selection is emptied after the
-     * restore with no selection circle marked and the cursor modes end ({@link #clearLocalSelection}), the reveal and the players the vision
-     * dialog unchecked stay ({@link LocalVision#keepViewerChoice}), and the playback goes on unpaused at the speed setting and factor it played
-     * at. A new seek replaces the running one, and the end of a seek goes to the listener of the changes that were not presented
-     * ({@link #followSeekEnd}). A seek back after a game loop that failed in the simulation's tick runner ({@link #canSeekBackPastFailure()})
-     * restores a snapshot before the failed loop, which ends the failure, and the session drops the stopping reason. A seek forward of a session
-     * that cannot step and any other seek after a failure start none; only a restart ({@link #reset()}) leaves such a failure. A failed restore is
-     * retained as the stopping reason.
+     * restore with no selection circle marked and the cursor modes end ({@link #clearLocalSelection}), the reveal, the players the vision
+     * dialog unchecked ({@link LocalVision#keepViewerChoice}) and the saved screens ({@link GameContext#setSavedScreen}) stay, and the playback
+     * goes on unpaused at the speed setting and factor it played at. A new seek replaces the running one, and the end of a seek goes to the
+     * listener of the changes that were not presented ({@link #followSeekEnd}). A seek back after a game loop that failed in the simulation's tick
+     * runner ({@link #canSeekBackPastFailure()}) restores a snapshot before the failed loop, which ends the failure, and the session drops the
+     * stopping reason. A seek forward of a session that cannot step and any other seek after a failure start none; only a restart
+     * ({@link #reset()}) leaves such a failure. A failed restore is retained as the stopping reason.
      * <p>
      * A replay whose game cannot snapshot ({@link ReplayRuntime#canSeekBack()}, a simulation plugin without a snapshot form) seeks back by a
      * restart instead ({@link #reset()}): the restarted replay keeps what the viewer chose as every restart does, and the seek runs forward from
@@ -2730,9 +2799,18 @@ public final class ClientSession implements AutoCloseable {
         }
 
         LocalVision vision = this.state.getLocalVision();
+        GameContext context = this.state.getGameContext();
         GameSpeed timing = current.getFrameTiming();
         boolean revealed = vision.isRevealed();
         int hiddenPlayers = vision.getHiddenPlayers();
+        int[] savedScreensX = new int[GameContext.SAVED_SCREEN_COUNT];
+        int[] savedScreensY = new int[GameContext.SAVED_SCREEN_COUNT];
+
+        for (int slot = 0; slot < GameContext.SAVED_SCREEN_COUNT; slot++) {
+            savedScreensX[slot] = context.getSavedScreenX(slot);
+            savedScreensY[slot] = context.getSavedScreenY(slot);
+        }
+
         int speedSetting = timing.getSpeedIndex();
         int speedFactor = timing.getFactor();
 
@@ -2753,6 +2831,11 @@ public final class ClientSession implements AutoCloseable {
         if (back) {
             this.clearLocalSelection();
             vision.keepViewerChoice(revealed, hiddenPlayers);
+
+            for (int slot = 0; slot < GameContext.SAVED_SCREEN_COUNT; slot++) {
+                context.setSavedScreen(slot, savedScreensX[slot], savedScreensY[slot]);
+            }
+
             this.resumeAfterSeekBack(speedSetting, speedFactor);
         }
 
@@ -2798,6 +2881,8 @@ public final class ClientSession implements AutoCloseable {
             selection.setSelectedPoolIndexRaw(position, LocalSelection.EMPTY_SLOT);
         }
 
+        // The panels show the emptied selection.
+        this.state.getInterfaceLink().getLocalInterface().requestSelectionRefresh();
         this.presentation.getSelectionImages().rebuildNodes();
         this.localInterfaceMode.leaveModes();
     }
@@ -2823,7 +2908,7 @@ public final class ClientSession implements AutoCloseable {
         }
 
         if (timing.getMode() != PLAYING_TIMING_MODE) {
-            timing.configure(timing.getSpeedIndex(), timing.getFactor(), PLAYING_TIMING_MODE);
+            this.configureTiming(timing, timing.getSpeedIndex(), timing.getFactor(), PLAYING_TIMING_MODE);
         }
 
         this.restoreReplaySpeed(setting, factor);
@@ -3028,8 +3113,8 @@ public final class ClientSession implements AutoCloseable {
 
     /**
      * Drops what the session derived from the game loops after the tick a restore brought the game back to: the noted loop and the effects
-     * queued for the next play step ({@link TickEffects#dropQueued}). The HUD shows the restored game: its selection panels start over, as at a
-     * start, and the display panels refresh ({@link InterfaceLink#requestDisplayRefresh}). Then the listener of the changes that were not
+     * queued for the next play step ({@link TickEffects#dropQueued}). The HUD shows the restored game: its display refreshes
+     * ({@link InterfaceLink#requestDisplayRefresh}) with the restored selection of its panels. Then the listener of the changes that were not
      * presented is called ({@link #setResyncListener}).
      */
     private void onRestore() {
@@ -3041,10 +3126,7 @@ public final class ClientSession implements AutoCloseable {
             effects.dropQueued();
         }
 
-        InterfaceLink link = this.state.getInterfaceLink();
-
-        resetSelectionPanels(link.getLocalInterface());
-        link.requestDisplayRefresh();
+        this.state.getInterfaceLink().requestDisplayRefresh();
 
         if (this.resyncListener != null) {
             this.resyncListener.run();
@@ -3216,7 +3298,7 @@ public final class ClientSession implements AutoCloseable {
         if (this.interactiveReplay && this.runtime.getSession() != null) {
             this.runtime.configureSpeed(setting, factor, timing.getMode());
         } else {
-            timing.configure(setting, factor, timing.getMode());
+            this.configureTiming(timing, setting, factor, timing.getMode());
         }
     }
 
@@ -3373,9 +3455,10 @@ public final class ClientSession implements AutoCloseable {
 
     /**
      * Queues a local player's command into the next outgoing turn for execution and recording.
-     * Pause and Resume commands remain outside the recorded command stream.
+     * Pause and Resume commands remain outside the recorded command stream. The command of the interface's player ({@link #getLocalPlayer()}) is
+     * issued by the local human's slot ({@link LiveGame#getLocalPlayer()}).
      *
-     * @param player  the issuing player slot; must be the local player
+     * @param player  the issuing player slot: the interface's player or the local human's slot
      * @param opcode  the command type byte
      * @param payload the command bytes after the type byte
      * @return {@code true} if queued, {@code false} otherwise
@@ -3385,7 +3468,7 @@ public final class ClientSession implements AutoCloseable {
     public boolean submitLocalCommand(int player, int opcode, byte @NotNull [] payload) {
         LiveGame game = this.requireLiveGame();
 
-        if (player != game.getLocalPlayer()) {
+        if (player != game.getLocalPlayer() && player != this.getLocalPlayer()) {
             throw Exceptions.newIllegalArgumentException("Only the local player {0} issues commands, not {1}.", game.getLocalPlayer(), player);
         }
 

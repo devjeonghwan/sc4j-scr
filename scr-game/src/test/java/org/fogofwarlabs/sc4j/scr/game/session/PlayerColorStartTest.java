@@ -126,7 +126,7 @@ final class PlayerColorStartTest {
             }
 
             Assertions.assertEquals(tables[color][PlayerColorRows.UNIT_ROW], rows.getMinimapColor(slot), "slot " + slot);
-            Assertions.assertEquals(named == slot ? 0 : named, rows.getMapColor(slot), "slot " + slot);
+            Assertions.assertEquals(named == slot ? 0 : named, game.getGameContext().getMapColor(slot), "slot " + slot);
         }
 
         Assertions.assertFalse(rows.isCustomColorsActive(), "a single-player game keeps no custom colors");
@@ -216,7 +216,7 @@ final class PlayerColorStartTest {
                 int color = player != null ? player.getColor() : slot;
 
                 Assertions.assertEquals(gameData.getPlayerColorTables()[color][0], rows.getUnitColor(slot, 0), "slot " + slot);
-                Assertions.assertEquals(0, rows.getMapColor(slot), "slot " + slot);
+                Assertions.assertEquals(0, game.getGameContext().getMapColor(slot), "slot " + slot);
             }
         }
     }

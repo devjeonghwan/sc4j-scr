@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client.world;
 
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
+import org.fogofwarlabs.sc4j.scr.data.format.casc.AssetResolver;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.fogofwarlabs.sc4j.scr.render.ClassicSceneRenderer;
 import org.fogofwarlabs.sc4j.scr.render.WorldRenderer;
@@ -80,6 +81,15 @@ public final class WorldSkin {
      */
     public @Nullable HdSceneRenderer getHdScene() {
         return this.hdScene;
+    }
+
+    /**
+     * @return the graphics mode of the scene backend that draws: the SD graphics until the HD backend has preloaded
+     */
+    public AssetResolver.@NotNull AssetSet getDrawnAssetSet() {
+        HdRenderAssets.Quality selected = this.quality;
+
+        return selected == null || this.hdScene == null || this.hdScene.isPreloading() ? AssetResolver.AssetSet.SD : selected.getAssetSet();
     }
 
     /**

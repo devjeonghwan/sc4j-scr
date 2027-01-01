@@ -55,17 +55,17 @@ public final class ScrTerrainChanges implements SnapshotContributor {
     private static final int NO_CHANGE = -1;
 
     /**
-     * Creates the map the loader builds contours from: the map's terrain without creep, its expanded terrain flags with the bottom border rule and
-     * empty overlays.
+     * Creates the map the loader builds contours from: the map's terrain without creep in the loaded size ({@link GameMap#getLoadedWidth}), its
+     * expanded terrain flags with the bottom border rule and empty overlays.
      */
     private static @NotNull GameMap createLoadedMap(@NotNull GameMap map, @NotNull TerrainTileset terrain) {
-        int[] tileIds = new int[map.getTileCount()];
+        int[] tileIds = new int[map.getLoadedWidth() * map.getLoadedHeight()];
 
         for (int tileIndex = 0; tileIndex < tileIds.length; tileIndex++) {
             tileIds[tileIndex] = map.getTerrainTileId(tileIndex);
         }
 
-        GameMap loaded = new GameMap(map.getWidth(), map.getHeight(), map.getTileset(), tileIds, terrain.expandTileFlags(tileIds));
+        GameMap loaded = new GameMap(map.getLoadedWidth(), map.getLoadedHeight(), map.getTileset(), tileIds, terrain.expandTileFlags(tileIds));
 
         loaded.initializeTerrainBorders();
         loaded.initializeOverlayTiles();
@@ -125,7 +125,24 @@ public final class ScrTerrainChanges implements SnapshotContributor {
             throw Exceptions.newIndexOutOfBoundsException("The tile {0}, {1} is outside the map.", tileX, tileY);
         }
 
-        return tileY * map.getWidth() + tileX;
+        int tileIndex = tileY * map.getWidth() + tileX;
+
+        if (tileIndex >= map.getStoredTileCount()) {
+            throw Exceptions.newIndexOutOfBoundsException("The tile {0}, {1} is outside the tile arrays of the map.", tileX, tileY);
+        }
+
+        return tileIndex;
+    }
+
+    /**
+     * @return an array for the changed tiles without a change, which has a place for every tile index of the map in any size ({@link GameMap#setSize})
+     */
+    private int @NotNull [] createChangedTiles() {
+        int[] changed = new int[Math.max(this.game.getMap().getStoredTileCount(), GameMap.MAXIMUM_TILE_COUNT)];
+
+        Arrays.fill(changed, NO_CHANGE);
+
+        return changed;
     }
 
 
@@ -154,9 +171,7 @@ public final class ScrTerrainChanges implements SnapshotContributor {
         int[] changed = this.changedTiles;
 
         if (changed == null) {
-            changed = new int[map.getTileCount()];
-
-            Arrays.fill(changed, NO_CHANGE);
+            changed = this.createChangedTiles();
 
             this.changedTiles = changed;
         }
@@ -236,7 +251,7 @@ public final class ScrTerrainChanges implements SnapshotContributor {
             return;
         }
 
-        int[] changed = new int[this.game.getMap().getTileCount()];
+        int[] changed = this.createChangedTiles();
 
         reader.readInts(changed);
 
@@ -313,8 +328,8 @@ public final class ScrTerrainChanges implements SnapshotContributor {
         }
 
         GameMap map = this.game.getMap();
-        int right = map.getWidth() * TerrainTileset.TILE_SIZE - 1;
-        int bottom = map.getHeight() * TerrainTileset.TILE_SIZE - 1;
+        int right = map.getPixelWidth() - 1;
+        int bottom = map.getPixelHeight() - 1;
 
         for (Unit unit : displaced) {
             if (this.game.getUnitRelocation().displace(unit, 0, 0, right, bottom) &&

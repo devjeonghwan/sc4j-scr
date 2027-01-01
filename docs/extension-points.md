@@ -149,7 +149,7 @@ When the game closes, the SC:R mod closes the game plugins and then the simulati
 
 | Role | Purpose | Several plugins of the role |
 |---|---|---|
-| `ScrInputPlugin` | keys, mouse buttons, chat lines, command card buttons, blocked camera input | an input goes to the plugins in order until one consumes it; one plugin is enough to block a camera input or to keep the pointer at the resume |
+| `ScrInputPlugin` | keys, mouse buttons, mouse wheel over the map, chat lines, command card buttons, blocked camera input | an input goes to the plugins in order until one consumes it; one plugin is enough to block a camera input or to keep the pointer at the resume |
 | `ScrImagePlugin` | graphics, frame and draw function of sprite images | first answer |
 | `ScrTerrainPlugin` | pictures of terrain tiles, brightness of explored tiles | first answer |
 | `ScrConsolePlugin` | visibility, placement, art and resource icons of the console | one plugin is enough to hide the console or to make the play view the whole height; else first answer |

@@ -17,11 +17,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
-import java.util.Base64;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
+import java.util.*;
 
 /**
  * Defines the namespaces {@code memory} and {@code view} of a controlled run, declared in {@code scr-control.d.ts}. {@code memory} reads the
@@ -162,8 +158,8 @@ final class ScrControlApi implements ScriptConsoleApi {
         };
 
         return ScriptRefusalException.newError("{0}", message)
-                .setProperty(CODE_PROPERTY, code)
-                .setProperty(ScrSimulationEndUtils.ADDRESS_DETAIL, address);
+                                     .setProperty(CODE_PROPERTY, code)
+                                     .setProperty(ScrSimulationEndUtils.ADDRESS_DETAIL, address);
     }
 
     /**
@@ -171,7 +167,7 @@ final class ScrControlApi implements ScriptConsoleApi {
      */
     private static @NotNull ScriptRefusalException newUnsupportedException(@NotNull UnsupportedOperationException exception) {
         return ScriptRefusalException.newError("{0}", exception.getMessage())
-                .setProperty(CODE_PROPERTY, ScrSimulationEndUtils.UNSUPPORTED_REASON);
+                                     .setProperty(CODE_PROPERTY, ScrSimulationEndUtils.UNSUPPORTED_REASON);
     }
 
     private static @NotNull Map<@NotNull String, @NotNull Object> createPoint(float x, float y) {

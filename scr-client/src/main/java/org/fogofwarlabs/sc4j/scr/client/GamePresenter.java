@@ -12,7 +12,6 @@ import org.fogofwarlabs.sc4j.scr.client.audio.SoundTable;
 import org.fogofwarlabs.sc4j.scr.client.configuration.ClientOptions;
 import org.fogofwarlabs.sc4j.scr.client.control.ScrSimulationEndUtils;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.CommandInput;
-import org.fogofwarlabs.sc4j.scr.client.ui.console.ConsoleModel;
 import org.fogofwarlabs.sc4j.scr.client.ui.console.ConsoleView;
 import org.fogofwarlabs.sc4j.scr.client.ui.console.GameChatTexts;
 import org.fogofwarlabs.sc4j.scr.client.ui.input.WorldInterface;
@@ -23,11 +22,11 @@ import org.fogofwarlabs.sc4j.scr.client.world.ScrGameView;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.GameLocaleUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayHeader;
-import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrGamePlugin;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrInputPlugin;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrMessagePlugin;
+import org.fogofwarlabs.sc4j.scr.game.player.LocalPlayerIds;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerRelations;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.presentation.*;
@@ -404,8 +403,8 @@ final class GamePresenter implements PresentationSink, StatePart {
                     // The local view holds the game screen size supplied before the step.
                     LocalView view = this.session.getPresentation().getInterfaceLink().getLocalView();
                     GameMap map = this.session.getView().getMap();
-                    int x = view.calculateScrollTargetX(first, map.getWidth() * TerrainTileset.TILE_SIZE);
-                    int y = view.calculateScrollTargetY(second, map.getHeight() * TerrainTileset.TILE_SIZE);
+                    int x = view.calculateScrollTargetX(first, map.getPixelWidth());
+                    int y = view.calculateScrollTargetY(second, map.getPixelHeight());
 
                     this.cameraDriver.startCenterView(x, y, this.session::completeCenterView);
                 } else {
@@ -576,8 +575,8 @@ final class GamePresenter implements PresentationSink, StatePart {
      * @param screenY the vertical screen position
      * @param mouseX  the horizontal mouse position
      * @param mouseY  the vertical mouse position
-     * @implSpec Moves the camera to the written screen position and, if the written mouse position differs from the supplied one, the pointer
-     *         ({@link LocalInput#moveView}).
+     * @implSpec Moves the camera to the written screen position and, if the written mouse position differs from the supplied one, the stored
+     *         position of the pointer ({@link LocalInput#moveView}).
      */
     @Override
     public void moveView(int screenX, int screenY, int mouseX, int mouseY) {
@@ -614,7 +613,6 @@ final class GamePresenter implements PresentationSink, StatePart {
             return;
         }
 
-        ConsoleModel model = this.games.findConsoleModel();
         String soundName = switch (event.getSound()) {
             case SUPPLY_LIMIT, ERROR -> "SND_Z_ERROR";
             case INSUFFICIENT_SUPPLY -> "SND_Z_NEED_POWER";
@@ -628,7 +626,7 @@ final class GamePresenter implements PresentationSink, StatePart {
             default -> "";
         };
         int race = switch (event.getRace()) {
-            case CommandErrorEvents.CONSOLE_RACE -> model == null ? 0 : model.getRace();
+            case CommandErrorEvents.CONSOLE_RACE -> this.session.getView().getGameContext().getConsoleRace();
             case CommandErrorEvents.NO_RACE -> 0;
             default -> event.getRace();
         };
@@ -636,13 +634,21 @@ final class GamePresenter implements PresentationSink, StatePart {
         boolean positioned = event.getSound() != CommandErrorEvents.Sound.ERROR && event.getSound() != CommandErrorEvents.Sound.ERROR_MESSAGE &&
                              event.getSound() != CommandErrorEvents.Sound.NONE;
 
+        LocalPlayerIds ids = this.session.getPresentation().getInterfaceLink().getLocalPlayerIds();
+
+        // Only the errors of the local human's commands show a text.
+        boolean shown = event.getPlayer() == CommandErrorEvents.EVERY_PLAYER || ids.getActiveHuman() == ids.getLocalHuman();
+        int textId = shown ? event.getTextId() : CommandInput.NO_TEXT;
+
         if (unit == null || !positioned) {
-            this.showCommandFeedback(event.getTextId(), soundName, race);
+            this.showCommandFeedback(textId, soundName, race);
 
             return;
         }
 
-        this.showStatus(event.getTextId());
+        if (textId != CommandInput.NO_TEXT) {
+            this.showStatus(textId);
+        }
 
         LocalUnitSpeech speech = this.speech;
         Unit speaker = unit.findUnit();
@@ -800,7 +806,6 @@ final class GamePresenter implements PresentationSink, StatePart {
      */
     @Override
     public void presentAttackAlert(int owner, int poolIndex, @Nullable PresentedUnit unit, int positionX, int positionY) {
-        ConsoleModel model = this.games.findConsoleModel();
         ConsoleView console = this.games.findConsoleView();
 
         if (!this.session.isLive() || owner != this.session.getLocalPlayer() || console == null) {
@@ -836,7 +841,7 @@ final class GamePresenter implements PresentationSink, StatePart {
         this.storeAlert(positionX, positionY);
 
         if (speech != null && damaged != null) {
-            speech.respondToAttack(damaged, model == null ? 0 : model.getRace());
+            speech.respondToAttack(damaged, this.session.getView().getGameContext().getConsoleRace());
         }
     }
 
@@ -858,7 +863,7 @@ final class GamePresenter implements PresentationSink, StatePart {
         ScrGameView state = this.session.getView();
         GameMap map = state.getMap();
 
-        if (positionX >= map.getWidth() * TerrainTileset.TILE_SIZE || positionY >= map.getHeight() * TerrainTileset.TILE_SIZE) {
+        if (positionX >= map.getPixelWidth() || positionY >= map.getPixelHeight()) {
             return;
         }
 
@@ -888,7 +893,8 @@ final class GamePresenter implements PresentationSink, StatePart {
     /**
      * Saves the current values, between two ticks.
      * <p>
-     * Saves the running transmission and the cooldowns of the alerts and the unit speech.
+     * Saves the running transmission, the cooldowns of the alerts and the unit speech, and the values that the simulation wrote to the local input
+     * ({@link LocalInput#saveValues()}).
      *
      * @return the saved values
      */
@@ -896,6 +902,7 @@ final class GamePresenter implements PresentationSink, StatePart {
     public StatePart.@NotNull SavedValues saveValues() {
         StatePart.SavedValues timer = this.transmissionTimer.saveValues();
         StatePart.SavedValues speaking = this.speech != null ? this.speech.saveValues() : null;
+        StatePart.SavedValues input = this.localInput.saveValues();
 
         Object savedTransmission = this.transmission;
         long savedCooldownEnd = this.alertCooldownEnd;
@@ -906,6 +913,8 @@ final class GamePresenter implements PresentationSink, StatePart {
             if (speaking != null) {
                 speaking.restore();
             }
+
+            input.restore();
 
             this.transmission     = savedTransmission;
             this.alertCooldownEnd = savedCooldownEnd;

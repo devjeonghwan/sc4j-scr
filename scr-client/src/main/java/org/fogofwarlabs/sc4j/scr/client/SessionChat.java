@@ -3,12 +3,11 @@ package org.fogofwarlabs.sc4j.scr.client;
 import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandRegistry;
-import org.fogofwarlabs.sc4j.scr.game.player.Player;
+import org.fogofwarlabs.sc4j.scr.game.player.ChatRecipients;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.presentation.MessageLines;
 import org.fogofwarlabs.sc4j.scr.game.session.LiveGame;
-import org.fogofwarlabs.sc4j.scr.game.session.setup.GameTemplate;
-import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
+import org.fogofwarlabs.sc4j.scr.game.state.GameContext;
 import org.fogofwarlabs.sc4j.scr.net.room.ScrGameChat;
 import org.fogofwarlabs.sc4j.scr.net.room.ScrRoomClient;
 import org.jetbrains.annotations.NotNull;
@@ -22,7 +21,8 @@ import java.util.stream.IntStream;
 
 /**
  * Runs the chat of a session's network game: sends the typed lines to the players their mode chooses, shows the received lines, and keeps the
- * chosen recipient and the attached Beacon.Link community, which runs under the monitor of the room client.
+ * attached Beacon.Link community, which runs under the monitor of the room client. The chosen recipient, the send mask and the receive filter are
+ * values of the game ({@link ChatRecipients}).
  */
 public final class SessionChat {
     /**
@@ -42,18 +42,6 @@ public final class SessionChat {
      * The whisper message kind byte.
      */
     private static final int WHISPER_KIND = 1;
-    /**
-     * All sixteen chat recipient bits.
-     */
-    private static final int ALL_RECIPIENTS_MASK = 0xFFFF;
-    /**
-     * The chat mask bit selecting observer recipients.
-     */
-    private static final int OBSERVER_RECIPIENT_MASK = 0x8000;
-    /**
-     * The player ID nibble used for chat recipient bits.
-     */
-    private static final int PLAYER_ID_MASK = 0xF;
     /**
      * The two prefix bytes preceding network chat text.
      */
@@ -81,7 +69,7 @@ public final class SessionChat {
      */
     private static int @NotNull [] getRecipientIds(int mask) {
         IntStream players = IntStream.range(0, PLAYER_RECIPIENT_LIMIT).filter(playerId -> (mask >> playerId & 1) != 0);
-        IntStream observers = (mask & OBSERVER_RECIPIENT_MASK) == 0
+        IntStream observers = (mask & ChatRecipients.OBSERVERS_MASK) == 0
                               ? IntStream.empty()
                               : IntStream.range(PlayerTable.FIRST_OBSERVER_SLOT, PlayerTable.FIRST_OBSERVER_SLOT + PlayerTable.OBSERVER_SLOTS);
 
@@ -99,12 +87,7 @@ public final class SessionChat {
     private @Nullable GameCommunityChat community;
 
     /**
-     * The recipient slot, force or special chat target.
-     */
-    private int recipient;
-
-    /**
-     * Creates a {@link SessionChat} instance without a network game, whose recipient is all players.
+     * Creates a {@link SessionChat} instance without a network game.
      *
      * @param session the session whose players chat
      */
@@ -114,8 +97,6 @@ public final class SessionChat {
         this.roomClient = null;
         this.gameChat   = null;
         this.community  = null;
-
-        this.recipient = ChatPrompt.RECIPIENT_ALL;
     }
 
     /**
@@ -144,89 +125,39 @@ public final class SessionChat {
     }
 
     /**
-     * @return the current chat recipient slot, force or special recipient value
+     * @return the chosen recipient: a slot (a force in a team game), all, the allies or the observers ({@link GameContext#getChatRecipient()})
      */
     int getRecipient() {
-        return this.recipient;
+        return this.session.getView().getGameContext().getChatRecipient();
     }
 
     /**
-     * Sets the chat recipient slot, force or special recipient value.
+     * Chooses the recipient and sets the send mask to it ({@link ChatRecipients#choose}).
      *
-     * @param recipient the recipient: a slot {@code 0} through {@code 7} (a force in a team game), all {@code 8}, allies {@code 9}
+     * @param recipient the recipient: a slot (a force in a team game), all {@code 8}, allies {@code 9} or observers {@code 10}
      */
     void setRecipient(int recipient) {
-        this.recipient = recipient;
+        this.getRecipients().choose(recipient);
+    }
+
+    private @NotNull ChatRecipients getRecipients() {
+        return this.session.getPresentation().getChatRecipients();
     }
 
     /**
-     * Builds the chat mode's unsigned 16-bit recipient mask. In a team game the recipients are forces, which expand to their human members;
-     * bit {@code 15} selects observers.
+     * Returns the recipient mask of a chat mode ({@link ChatRecipients}).
      *
      * @param mode the chat mode
      * @return the mask
-     * @throws IllegalStateException if the session has no live game
      */
     private int getRecipientMask(int mode) {
-        LiveGame game = this.session.requireLiveGame();
-        PlayerTable table = this.session.getView().getPlayerTable();
-        int local = game.getLocalPlayer();
-        boolean team = game.getSetup().getTemplateOptions()[GameTemplate.TEAMS] != 0;
-        int mask = 0;
-
-        switch (mode) {
-            case ChatPrompt.MODE_ALL -> mask = ALL_RECIPIENTS_MASK;
-            case ChatPrompt.MODE_OBSERVERS -> mask = OBSERVER_RECIPIENT_MASK;
-            case ChatPrompt.MODE_ALLIES -> {
-                for (int slot = 0; slot < PlayerTable.PLAYABLE_PLAYER_SLOTS; slot++) {
-                    if (table.requirePlayerRelations().getAlliance(local, slot) == 0) {
-                        continue;
-                    }
-
-                    if (team) {
-                        mask |= this.getForceMask(table.requirePlayer(slot).getTeam());
-                    } else {
-                        mask |= 1 << (table.requirePlayer(slot).getId() & PLAYER_ID_MASK);
-                    }
-                }
-            }
-            case ChatPrompt.MODE_RECIPIENT -> {
-                if (team) {
-                    mask = this.getForceMask(table.requirePlayer(local).getTeam()) | this.getForceMask(this.recipient);
-                } else {
-                    mask = 1 << (table.requirePlayer(local).getId() & PLAYER_ID_MASK);
-
-                    if (this.recipient < PlayerTable.PLAYABLE_PLAYER_SLOTS) {
-                        mask |= 1 << (table.requirePlayer(this.recipient).getId() & PLAYER_ID_MASK);
-                    }
-                }
-            }
-            default -> {
-            }
-        }
-
-        return mask & ALL_RECIPIENTS_MASK;
-    }
-
-    /**
-     * Builds the chat recipient mask of the human players belonging to a force.
-     *
-     * @param force the force
-     * @return the recipient bits of the force's human players
-     */
-    private int getForceMask(int force) {
-        PlayerTable table = this.session.getView().getPlayerTable();
-        int mask = 0;
-
-        for (int slot = 0; slot < PlayerTable.PLAYABLE_PLAYER_SLOTS; slot++) {
-            Player player = table.requirePlayer(slot);
-
-            if (player.getType() == MeleeGameSetup.TYPE_HUMAN && player.getTeam() == force) {
-                mask |= 1 << (player.getId() & PLAYER_ID_MASK);
-            }
-        }
-
-        return mask;
+        return switch (mode) {
+            case ChatPrompt.MODE_ALL -> ChatRecipients.ALL_MASK;
+            case ChatPrompt.MODE_ALLIES -> this.getRecipients().createAlliesMask();
+            case ChatPrompt.MODE_RECIPIENT -> this.getRecipients().createRecipientMask();
+            case ChatPrompt.MODE_OBSERVERS -> ChatRecipients.OBSERVERS_MASK;
+            default -> 0;
+        };
     }
 
     /**
@@ -238,16 +169,12 @@ public final class SessionChat {
 
 
     /**
-     * Attaches the room client of a network game, whose monitor the community chat is attached under. Then selects the allies as the chat
-     * recipient in an alliance-enabled Top vs Bottom or team game, otherwise all players.
+     * Attaches the room client of a network game, whose monitor the community chat is attached under.
      *
      * @param client the room client whose network the game runs on
-     * @throws IllegalStateException if the session has no live game
      */
     void attach(@NotNull ScrRoomClient client) {
         this.roomClient = client;
-
-        this.selectRecipient();
     }
 
     /**
@@ -255,25 +182,11 @@ public final class SessionChat {
      *
      * @param client the room client whose network the game runs on
      * @param chat   the game messages of the game
-     * @throws IllegalStateException if the session has no live game
      */
     void attach(@NotNull ScrRoomClient client, @NotNull ScrGameChat chat) {
         this.gameChat = chat;
 
         this.attach(client);
-    }
-
-    /**
-     * Selects allies for an alliance-enabled Top vs Bottom or team game, otherwise all players.
-     *
-     * @throws IllegalStateException if the session has no live game
-     */
-    private void selectRecipient() {
-        LiveGame game = this.session.requireLiveGame();
-        int[] options = game.getSetup().getTemplateOptions();
-        boolean teams = game.getSetup().getGameType() == GameTemplate.TYPE_TOP_VS_BOTTOM || options[GameTemplate.TEAMS] != 0;
-
-        this.recipient = teams && this.session.areAlliancesAllowed() ? ChatPrompt.RECIPIENT_ALLIES : ChatPrompt.RECIPIENT_ALL;
     }
 
     /**
@@ -335,8 +248,9 @@ public final class SessionChat {
      * @return the label
      */
     @NotNull String formatLabel(@NotNull String format) {
-        String recipient = this.session.isTeamGame() ? this.session.getForceDisplayName(this.recipient) : this.session.getPlayerName(this.recipient);
-        String label = format.replace(LABEL_PLACEHOLDER, recipient);
+        int recipient = this.getRecipient();
+        String name = this.session.isTeamGame() ? this.session.getForceDisplayName(recipient) : this.session.getPlayerName(recipient);
+        String label = format.replace(LABEL_PLACEHOLDER, name);
 
         byte[] bytes = label.getBytes(StandardCharsets.UTF_8);
         byte[] live = this.session.getPresentation().getInterfaceLink().getLocalInterface().getChatLabel();
@@ -349,16 +263,17 @@ public final class SessionChat {
     }
 
     /**
-     * Sends the typed UTF-8 line to the mode's recipients and shows it locally as chat. Ordinary chat is recorded; a whisper is not.
+     * Sends the typed UTF-8 line to the mode's recipients and shows it locally as chat. Ordinary chat is recorded; a whisper is not. A mode other
+     * than {@link ChatPrompt#MODE_ALL} through {@link ChatPrompt#MODE_OBSERVERS} sends and shows nothing.
      *
      * @param line the typed line
-     * @param mode the chat mode the box was open in
+     * @param mode the chat mode when the line was submitted
      */
     public void send(@NotNull String line, int mode) {
         ScrGameChat chat = this.gameChat;
         LiveGame game = this.session.getLiveGame();
 
-        if (chat == null || game == null) {
+        if (chat == null || game == null || mode < ChatPrompt.MODE_ALL || mode > ChatPrompt.MODE_OBSERVERS) {
             return;
         }
 
@@ -372,7 +287,7 @@ public final class SessionChat {
         int local = game.getLocalPlayer();
         // Bit 15 selects the observers (IDs 0x80..0x83).
         int mask = this.getRecipientMask(mode);
-        boolean sent = mask == ALL_RECIPIENTS_MASK ? chat.sendToAll(message) : chat.send(message, getRecipientIds(mask));
+        boolean sent = mask == ChatRecipients.ALL_MASK ? chat.sendToAll(message) : chat.send(message, getRecipientIds(mask));
 
         if (!sent) {
             return;
@@ -392,8 +307,9 @@ public final class SessionChat {
     }
 
     /**
-     * Receives chat and whispers with a known sender and a terminated nonempty text within the receive limit, then shows the attached
-     * community's whispers and command answers ({@link GameCommunityChat#takeWrites}).
+     * Receives chat and whispers with a known sender that the receive filter lets through ({@link ChatRecipients#isReceived}) and a terminated
+     * nonempty text within the receive limit, then shows the attached community's whispers and command answers
+     * ({@link GameCommunityChat#takeWrites}).
      * Ordinary chat is recorded with bounded text; whispers are displayed without recording.
      */
     public void receive() {
@@ -443,6 +359,12 @@ public final class SessionChat {
 
             if (end >= data.length || data[end] != 0 || end == TEXT_OFFSET || slot < 0) {
                 LOGGER.info(label + " MESSAGE DROPPED (" + (slot < 0 ? "unknown sender" : "no terminated text") + "): " + received);
+
+                continue;
+            }
+
+            if (!this.getRecipients().isReceived(message.getSender())) {
+                LOGGER.info(label + " MESSAGE DROPPED (receive filter): " + received);
 
                 continue;
             }

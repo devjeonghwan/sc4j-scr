@@ -10,11 +10,7 @@ import org.fogofwarlabs.sc4j.scr.client.ui.console.ConsoleView;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ListBox;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrControl;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrDialog;
-import org.fogofwarlabs.sc4j.scr.client.ui.menu.ChatHistory;
-import org.fogofwarlabs.sc4j.scr.client.ui.menu.GameMenu;
-import org.fogofwarlabs.sc4j.scr.client.ui.menu.GameTips;
-import org.fogofwarlabs.sc4j.scr.client.ui.menu.KeystrokeHelp;
-import org.fogofwarlabs.sc4j.scr.client.ui.menu.NetworkWaitDialog;
+import org.fogofwarlabs.sc4j.scr.client.ui.menu.*;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.GluText;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.ShownTextUtils;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.StatText;
@@ -766,9 +762,8 @@ final class GameMenus implements AutoCloseable {
                                                                  this.session.getView().getGamePlugins().getWaitDialogPlugins(),
                                                                  GameLocaleUtils.toLocale(this.session.getLocale()));
 
-        wait.update(this.session.getNetworkWaitCountdown(), this.session.canDropNetworkWaitingPlayers(), players,
-                    this.session.getPresentation().getInterfaceLink().getLocalInterface(),
-                    (int) this.session.getInterfaceTime());
+        this.session.publishNetworkWaitCountdown();
+        wait.update(this.session.getNetworkWaitCountdown(), this.session.canDropNetworkWaitingPlayers(), players);
     }
 
     /**

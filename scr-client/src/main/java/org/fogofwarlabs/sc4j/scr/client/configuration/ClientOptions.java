@@ -6,11 +6,7 @@ import org.fogofwarlabs.sc4j.base.file.LocalFolder;
 import org.fogofwarlabs.sc4j.base.log.LogLevel;
 import org.fogofwarlabs.sc4j.base.log.Logger;
 import org.fogofwarlabs.sc4j.base.permission.Permission;
-import org.fogofwarlabs.sc4j.engine.mod.JoinTarget;
-import org.fogofwarlabs.sc4j.engine.mod.LaunchRequest;
-import org.fogofwarlabs.sc4j.engine.mod.ModContext;
-import org.fogofwarlabs.sc4j.engine.mod.ProgramArguments;
-import org.fogofwarlabs.sc4j.engine.mod.ReplayRequest;
+import org.fogofwarlabs.sc4j.engine.mod.*;
 import org.fogofwarlabs.sc4j.manifest.settings.*;
 import org.fogofwarlabs.sc4j.manifest.settings.value.SettingValues;
 import org.fogofwarlabs.sc4j.net.NetworkAddress;
@@ -1283,7 +1279,7 @@ public final class ClientOptions {
      */
     public @NotNull String getHotkeyProfile() {
         return this.optionStore.get(ScrOptions.HOTKEY_PROFILE).equalsIgnoreCase(HotkeyProfile.NO_HOTKEYS) ? HotkeyProfile.NO_HOTKEYS
-                                                                                                            : HotkeyProfile.DEVICE;
+                                                                                                          : HotkeyProfile.DEVICE;
     }
 
     /**

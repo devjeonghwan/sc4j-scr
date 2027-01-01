@@ -3,6 +3,7 @@ package org.fogofwarlabs.sc4j.scr.game.trigger.eud;
 import org.fogofwarlabs.sc4j.base.binary.LittleEndianUtils;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.DrawnSpriteRows;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -20,6 +21,7 @@ import org.jetbrains.annotations.Nullable;
  * <li>The trigger nodes are missing, and in a game with extended Deaths triggers also the Storm archives after them.</li>
  * <li>The game's memory sources ({@link ClassicMemorySource}) and plugins are not called for the space. In a game with memory sources, the
  * regions of the emulation's own storage, which a source may replace, are missing.</li>
+ * <li>The rows of the drawn sprites ({@link DrawnSpriteRows}) are {@code 0}, as they are counted only for the game's space.</li>
  * </ul>
  * A read of an address in a missing region is refused as {@link ClassicMemoryRefusal#UNSUPPORTED}.
  */
@@ -72,13 +74,13 @@ public final class ClassicMemoryAccess {
             int count = Math.min(Integer.BYTES - position, bytes.length - index);
 
             try {
-                int value = count == Integer.BYTES ? 0 : space.readDword(aligned);
+                int value = count == Integer.BYTES ? 0 : space.readStateDword(aligned);
 
                 for (int part = 0; part < count; part++) {
                     value = LittleEndianUtils.replaceByte(value, (position + part) * Byte.SIZE, bytes[index + part]);
                 }
 
-                space.writeDword(aligned, value);
+                space.writeStateDword(aligned, value);
             } catch (ClassicAccessFailure failure) {
                 throw new ClassicMemoryRefusalException(ClassicMemoryRefusal.EUD_FAILURE, current, failure);
             } catch (UnsupportedOperationException exception) {
@@ -210,7 +212,7 @@ public final class ClassicMemoryAccess {
     }
 
     private boolean isWritable() {
-        return this.world.hasInitializedWorldState() && !this.world.isReplayPlayback() && !this.world.getEngineGame().getLocalActions().isRunning();
+        return this.world.hasInitializedWorldState() && !this.world.isReplayGame() && !this.world.getEngineGame().getLocalActions().isRunning();
     }
 
 

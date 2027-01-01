@@ -83,7 +83,7 @@ public class ClassicMemoryReader {
      */
     public @Nullable ClassicMemoryRefusal findRefusal(int address) {
         try {
-            this.space.readDword(address & ~ClassicRegion.DWORD_OFFSET_MASK);
+            this.space.readStateDword(address & ~ClassicRegion.DWORD_OFFSET_MASK);
 
             return null;
         } catch (ClassicAccessFailure failure) {

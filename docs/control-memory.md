@@ -68,7 +68,7 @@ All addresses are checked before the first byte is stored. A refused write fails
 | `noGame` | no game runs, or the running game has ended |
 
 - A listener of `control.on("tick")` runs within the tick, so a write in it is `gameNotWritable`. Write between two advances.
-- Some fields accept only certain values: the size of the map accepts only its current value. If the game refuses a value, the write ends there with `unsupported`, and the bytes before the address stay written.
+- If the game refuses a value, the write ends there with `unsupported`, and the bytes before the address stay written.
 - A field can be shorter than its DWORD without another field after it, such as the BYTE `0x640B58`. The remaining bytes of the DWORD are `readOnly`: write such a field with `writeBytes` in its own length.
 - A DWORD of a unit entry can have no value for the type of the unit. Its bytes read 0 and are `readOnly`.
 - A write of the DWORD `0xE0` of a unit entry also stores its value in the next DWORD.

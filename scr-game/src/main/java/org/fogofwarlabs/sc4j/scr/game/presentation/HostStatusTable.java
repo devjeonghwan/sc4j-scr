@@ -12,7 +12,7 @@ import java.io.IOException;
 
 /**
  * Holds the status panel table of a game: for each unit type a unit ID, a check function and a draw function ({@link StatusFunction}). The
- * status panel shows the selected unit with the draw function of its type.
+ * status panel shows the selected unit with the draw function of its type, again when the check function of its type finds a change.
  * <p>
  * A game starts with the default table. Only the EUD emulation changes it, and its region writes the table in the state hash and the state
  * snapshot ({@link #contributeStateHash}, {@link #writeSnapshot}).
@@ -160,7 +160,7 @@ public final class HostStatusTable implements SnapshotContributor {
     }
 
     /**
-     * Returns the check function of a row. The status panel does not read it.
+     * Returns the check function of a row.
      *
      * @param row the unit type of the row, below {@link #ROW_COUNT}
      * @return the check function

@@ -49,6 +49,11 @@ final class ScrStatModifiersTest {
      */
     private static final int SIGHT_RANGE = 7;
     private static final int DAMAGE = 6;
+    /**
+     * An armor point with eight fraction bits, and the armor the modifiers start from.
+     */
+    private static final int ARMOR_POINT = 256;
+    private static final int ARMOR = 4 * ARMOR_POINT;
 
     /**
      * The position of the created units, in map pixels.
@@ -72,14 +77,22 @@ final class ScrStatModifiersTest {
     private static final int UNKNOWN_OWNER = 200;
 
     private static @NotNull Game createGame(@NotNull GameData data) {
+        return createGame(data, true);
+    }
+
+    private static @NotNull Game createGame(@NotNull GameData data, boolean expansion) {
         Game game = Game.create(data, new GameMap(1, 1, TILESET, new int[1]), 0);
-        PlayerUpgrades upgrades = PlayerProgressTestUtils.createPlayerUpgrades(true);
+        PlayerUpgrades upgrades = PlayerProgressTestUtils.createPlayerUpgrades(expansion);
 
         upgrades.setLevel(PLAYER, ScrUpgradeIds.OCULAR_IMPLANTS, 1);
         upgrades.setLevel(PLAYER, ScrUpgradeIds.TERRAN_INFANTRY_WEAPONS, 1);
         game.getPlayerTable().setPlayerUpgrades(upgrades);
 
         return game;
+    }
+
+    private static int applyArmor(@NotNull Game game, int unitType) {
+        return game.applyModifiers(Stat.ARMOR, PLAYER, unitType, TypeRegistry.NO_INDEX, ARMOR);
     }
 
     /**
@@ -133,6 +146,31 @@ final class ScrStatModifiersTest {
             Assertions.assertEquals(damage, game.applyModifiers(Stat.WEAPON_DAMAGE, PLAYER, marineType, rifle, DAMAGE));
             Assertions.assertEquals(sight, rules.apply(Stat.SIGHT_RANGE, ghostQuery, SIGHT_RANGE));
             Assertions.assertEquals(damage, rules.apply(Stat.WEAPON_DAMAGE, rifleQuery, DAMAGE));
+        }
+    }
+
+    @Test
+    void armor_of_an_ultralisk_gets_chitinous_plating_from_the_upgrade_or_as_a_hero_in_the_expansion_only() throws IOException {
+        try (GameData data = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
+            Game game = createGame(data);
+            PlayerUpgrades upgrades = game.getPlayerTable().requirePlayerUpgrades();
+
+            upgrades.setLevel(PLAYER, ScrUpgradeIds.ZERG_CARAPACE, 1);
+
+            Assertions.assertEquals(ARMOR + ARMOR_POINT, applyArmor(game, ScrUnitIds.ZERG_ULTRALISK));
+            Assertions.assertEquals(ARMOR + 3 * ARMOR_POINT, applyArmor(game, ScrUnitIds.HERO_TORRASQUE));
+
+            upgrades.setLevel(PLAYER, ScrUpgradeIds.CHITINOUS_PLATING, 1);
+
+            Assertions.assertEquals(ARMOR + 3 * ARMOR_POINT, applyArmor(game, ScrUnitIds.ZERG_ULTRALISK));
+            Assertions.assertEquals(ARMOR + 3 * ARMOR_POINT, applyArmor(game, ScrUnitIds.HERO_TORRASQUE));
+            Assertions.assertEquals(ARMOR + ARMOR_POINT, applyArmor(game, ScrUnitIds.ZERG_HYDRALISK));
+
+            Game originalGame = createGame(data, false);
+
+            originalGame.getPlayerTable().requirePlayerUpgrades().setLevel(PLAYER, ScrUpgradeIds.ZERG_CARAPACE, 1);
+
+            Assertions.assertEquals(ARMOR + ARMOR_POINT, applyArmor(originalGame, ScrUnitIds.HERO_TORRASQUE));
         }
     }
 

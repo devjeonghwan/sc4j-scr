@@ -19,7 +19,7 @@ import java.nio.file.Path;
  */
 final class ViewGeometryTest {
     private static final @NotNull String @NotNull [] HIDDEN_CLIENT_ARGUMENTS = {"--replay", "absent.rep", "--hidden", "--control", "0",
-                                                                                    "--content-scale", "2"};
+                                                                                "--content-scale", "2"};
     private static final @NotNull String @NotNull [] SHOWN_CLIENT_ARGUMENTS = {"--replay", "absent.rep"};
 
     private static final float SCALE = 2;

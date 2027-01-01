@@ -1,6 +1,9 @@
 package org.fogofwarlabs.sc4j.scr.client;
 
-import org.fogofwarlabs.sc4j.engine.profile.*;
+import org.fogofwarlabs.sc4j.engine.profile.Profile;
+import org.fogofwarlabs.sc4j.engine.profile.ProfileCounter;
+import org.fogofwarlabs.sc4j.engine.profile.ProfileSection;
+import org.fogofwarlabs.sc4j.engine.profile.ProfileSource;
 import org.fogofwarlabs.sc4j.scr.client.world.ScrWorldPass;
 import org.fogofwarlabs.sc4j.scr.render.hd.HdImageSet;
 import org.fogofwarlabs.sc4j.scr.render.hd.HdSceneRenderer;

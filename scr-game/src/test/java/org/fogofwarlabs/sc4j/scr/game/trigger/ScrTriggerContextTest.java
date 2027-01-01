@@ -10,20 +10,20 @@ import org.fogofwarlabs.sc4j.engine.trigger.action.SetTimerAction;
 import org.fogofwarlabs.sc4j.engine.trigger.condition.TimerCondition;
 import org.fogofwarlabs.sc4j.scr.content.ScrUnitIds;
 import org.fogofwarlabs.sc4j.scr.game.map.MapLocations;
-import org.fogofwarlabs.sc4j.scr.game.player.Player;
-import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
-import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
-import org.fogofwarlabs.sc4j.scr.game.player.UnitAccounting;
+import org.fogofwarlabs.sc4j.scr.game.player.*;
 import org.fogofwarlabs.sc4j.scr.game.test.StateHashTestUtils;
+import org.fogofwarlabs.sc4j.scr.game.test.SystemSnapshotScenario;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicAddressSpace;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicDynamicRegionsUtils;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicRegion;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.GameStructureView;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.ClassicStorageRegion;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.Arrays;
@@ -78,6 +78,7 @@ final class ScrTriggerContextTest {
     private static final int FIRST_LEADER = 5;
     private static final int SECOND_LEADER = 1;
     private static final int FOURTH_LEADER = 3;
+    private static final int WRITTEN_LEADER = 6;
     private static final int NO_LEADER = -1;
     private static final int DEFEATED_PLAYER = SECOND_LEADER;
     /**
@@ -201,16 +202,42 @@ final class ScrTriggerContextTest {
 
 
     @Test
-    void get_next_active_player_should_walk_the_team_leaders_in_force_order() {
+    void get_next_walk_position_should_walk_the_team_leaders_in_force_order() {
         ScrTriggerContext context = new ScrTriggerContext();
 
         context.setTeamLeaders(new int[]{FIRST_LEADER, SECOND_LEADER, NO_LEADER, FOURTH_LEADER});
         context.initializeClassicPlayerRecords(createHumans());
 
-        Assertions.assertEquals(FIRST_LEADER, context.getNextActivePlayer(ScrTriggerContext.WALK_START));
-        Assertions.assertEquals(SECOND_LEADER, context.getNextActivePlayer(FIRST_LEADER));
-        Assertions.assertEquals(FOURTH_LEADER, context.getNextActivePlayer(SECOND_LEADER), "A force without a leader is skipped.");
-        Assertions.assertEquals(WALK_END, context.getNextActivePlayer(FOURTH_LEADER));
+        Assertions.assertEquals(0, context.getNextWalkPosition(ScrTriggerContext.WALK_START));
+        Assertions.assertEquals(1, context.getNextWalkPosition(0));
+        Assertions.assertEquals(3, context.getNextWalkPosition(1), "A force without a leader is skipped.");
+        Assertions.assertEquals(WALK_END, context.getNextWalkPosition(3));
+        Assertions.assertEquals(FIRST_LEADER, context.getWalkPlayer(0));
+        Assertions.assertEquals(SECOND_LEADER, context.getWalkPlayer(1));
+        Assertions.assertEquals(FOURTH_LEADER, context.getWalkPlayer(3));
+    }
+
+    @Test
+    void get_next_walk_position_should_keep_its_position_when_the_walk_changes() {
+        ScrTriggerContext context = new ScrTriggerContext();
+
+        context.setTeamLeaders(new int[]{FIRST_LEADER, SECOND_LEADER, NO_LEADER, FOURTH_LEADER});
+        context.initializeClassicPlayerRecords(createHumans());
+        context.setTeamWalk(false);
+
+        Assertions.assertEquals(1, context.getNextWalkPosition(0));
+
+        context.setTeamWalk(true);
+
+        Assertions.assertEquals(3, context.getNextWalkPosition(1), "The walk goes on with the force after the second one.");
+
+        context.setTeamWalk(false);
+
+        Assertions.assertEquals(4, context.getNextWalkPosition(3), "The walk goes on with the slot after slot 3.");
+
+        context.setTeamWalk(true);
+
+        Assertions.assertEquals(WALK_END, context.getNextWalkPosition(4), "No force follows position 4.");
     }
 
     @Test
@@ -229,13 +256,65 @@ final class ScrTriggerContextTest {
     }
 
     @Test
-    void set_team_leaders_should_keep_a_repeated_slot_only_for_its_first_force() {
+    void get_active_players_should_visit_a_repeated_leader_once_for_each_of_its_forces() {
         ScrTriggerContext context = new ScrTriggerContext();
 
         context.setTeamLeaders(new int[]{FIRST_LEADER, FIRST_LEADER, SECOND_LEADER, FIRST_LEADER});
         context.initializeClassicPlayerRecords(createHumans());
 
-        Assertions.assertArrayEquals(new int[]{FIRST_LEADER, SECOND_LEADER}, context.getActivePlayers());
+        Assertions.assertArrayEquals(new int[]{FIRST_LEADER, FIRST_LEADER, SECOND_LEADER, FIRST_LEADER}, context.getActivePlayers());
+    }
+
+    @Test
+    void set_team_walk_should_end_the_walk_of_the_leaders_and_start_it_with_those_of_the_game_start() throws IOException {
+        ScrTriggerContext context = new ScrTriggerContext();
+        ScrTriggerContext restored = new ScrTriggerContext();
+        ScrTriggerContextSystem source = new ScrTriggerContextSystem();
+        ScrTriggerContextSystem target = new ScrTriggerContextSystem();
+
+        source.setContext(context);
+        target.setContext(restored);
+        context.setTeamLeaders(new int[]{FIRST_LEADER, SECOND_LEADER, NO_LEADER, FOURTH_LEADER});
+        context.initializeClassicPlayerRecords(createHumans());
+        restored.initializeClassicPlayerRecords(createHumans());
+        context.setTeamWalk(false);
+
+        Assertions.assertEquals(PlayerTable.PLAYABLE_PLAYER_SLOTS, context.getActivePlayers().length);
+
+        SystemSnapshotScenario.copySnapshot(source, target);
+        restored.setTeamWalk(true);
+
+        Assertions.assertArrayEquals(new int[]{FIRST_LEADER, SECOND_LEADER, FOURTH_LEADER}, restored.getActivePlayers());
+    }
+
+    @Test
+    void write_game_data_byte_should_change_the_team_leaders_the_walk_visits() {
+        ScrTriggerContext context = new ScrTriggerContext();
+
+        context.setTeamLeaders(new int[]{FIRST_LEADER, SECOND_LEADER, NO_LEADER, FOURTH_LEADER});
+        context.initializeClassicPlayerRecords(createHumans());
+
+        Assertions.assertEquals(FIRST_LEADER, context.readGameDataByte(GameStructureView.TEAM_LEADERS_OFFSET));
+        Assertions.assertEquals(0xFF, context.readGameDataByte(GameStructureView.TEAM_LEADERS_OFFSET + 2), "A force without a leader reads 0xFF.");
+
+        context.writeGameDataByte(GameStructureView.TEAM_LEADERS_OFFSET + 2, WRITTEN_LEADER);
+
+        Assertions.assertArrayEquals(new int[]{FIRST_LEADER, SECOND_LEADER, WRITTEN_LEADER, FOURTH_LEADER}, context.getActivePlayers());
+
+        context.setTeamWalk(false);
+        context.writeGameDataByte(GameStructureView.TEAM_LEADERS_OFFSET + 2, NO_LEADER);
+
+        Assertions.assertEquals(PlayerTable.PLAYABLE_PLAYER_SLOTS, context.getActivePlayers().length, "A write starts no walk of the leaders.");
+    }
+
+    @Test
+    void set_team_walk_should_visit_slot_0_for_every_force_in_a_game_that_started_without_leaders() {
+        ScrTriggerContext context = new ScrTriggerContext();
+
+        context.initializeClassicPlayerRecords(createHumans());
+        context.setTeamWalk(true);
+
+        Assertions.assertArrayEquals(new int[PlayerTable.FORCE_COUNT], context.getActivePlayers());
     }
 
     @Test
@@ -442,7 +521,6 @@ final class ScrTriggerContextTest {
                 context -> context.triggersEnabledWhileGated = 1,
                 context -> context.setPlayerResult(INITIALLY_ACTIVE_RESULT_PLAYER, 1),
                 context -> context.setMissionObjectivesStringIndex(UPPER_OBJECTIVES_PLAYER, MAP_STRING),
-                context -> context.nextScenarioString = MAP_STRING,
                 context -> context.loadUnitProperties(new byte[ScrTriggerContext.UNIT_PROPERTIES_SIZE]),
                 context -> context.getLocation(0).setStringIndex(MAP_STRING),
                 context -> context.extendedDeathsMode = ScrTriggerContext.EXTENDED_DEATHS_CONDITION_MODE,
@@ -462,6 +540,31 @@ final class ScrTriggerContextTest {
     }
 
     @Test
+    void read_snapshot_should_restore_the_player_ids_of_the_replay_player() throws IOException {
+        ScrTriggerContext context = new ScrTriggerContext();
+        ScrTriggerContext restored = new ScrTriggerContext();
+        ScrTriggerContextSystem source = new ScrTriggerContextSystem();
+        ScrTriggerContextSystem target = new ScrTriggerContextSystem();
+
+        source.setContext(context);
+        target.setContext(restored);
+        context.setReplayPlayer(OTHER_LOCAL_PLAYER);
+
+        Assertions.assertNotSame(context.getLocalPlayerIds(), context.getSessionPlayerIds());
+
+        context.getSessionPlayerIds().setLocalHuman(FIRST_LEADER);
+        SystemSnapshotScenario.copySnapshot(source, target);
+
+        Assertions.assertEquals(OTHER_LOCAL_PLAYER, restored.getSessionPlayer());
+        Assertions.assertEquals(FIRST_LEADER, restored.getSessionPlayerIds().getLocalHuman());
+
+        context.setReplayPlayer(LocalPlayerIds.NONE);
+        SystemSnapshotScenario.copySnapshot(source, target);
+
+        Assertions.assertSame(restored.getLocalPlayerIds(), restored.getSessionPlayerIds());
+    }
+
+    @Test
     void contribute_state_hash_should_leave_out_the_local_player_and_the_playback() {
         ScrTriggerContext context = new ScrTriggerContext();
 
@@ -469,8 +572,7 @@ final class ScrTriggerContextTest {
 
         long initial = StateHashTestUtils.compute(context::contributeStateHash, StateScope.SHARED);
 
-        context.localPlayer        = OTHER_LOCAL_PLAYER;
-        context.replayObservation  = true;
+        context.getLocalPlayerIds().setLocalPlayer(OTHER_LOCAL_PLAYER);
         context.multiplayerSession = 1;
         context.victoryCountdown   = ScrTriggerContext.VICTORY_COUNTDOWN_RELOAD;
         context.outcomeDisplay     = ScrTriggerContext.OUTCOME_DEFEAT_SCREEN;

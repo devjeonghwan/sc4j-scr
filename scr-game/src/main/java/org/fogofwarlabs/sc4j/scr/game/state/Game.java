@@ -44,6 +44,8 @@ import org.fogofwarlabs.sc4j.scr.content.load.ScrContentImporter;
 import org.fogofwarlabs.sc4j.scr.core.GameSettings;
 import org.fogofwarlabs.sc4j.scr.core.LcgRandom;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayFile;
+import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayHeaderBuilder;
+import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplaySettings;
 import org.fogofwarlabs.sc4j.scr.game.ability.*;
 import org.fogofwarlabs.sc4j.scr.game.ai.*;
 import org.fogofwarlabs.sc4j.scr.game.combat.*;
@@ -383,7 +385,11 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
     private @NotNull GameRulesVersion rulesVersion;
     private @Nullable GameSettings gameSettings;
     private boolean cheatsEnabled;
-    private boolean replayPlayback;
+    private boolean replayGame;
+    /**
+     * The replay flag, nonzero while the world plays a replay.
+     */
+    private int replayFlag;
     private @Nullable PlayerSlots playerSlots;
 
     private org.fogofwarlabs.sc4j.engine.game.@Nullable Game engineGame;
@@ -490,6 +496,7 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
     private final @NotNull UnitTargeting unitTargeting;
     private final @NotNull UnitTurret unitTurret;
 
+    private final @NotNull ChatRecipients chatRecipients;
     private final @NotNull PlayerDeparture playerDeparture;
 
     private final @NotNull LarvaSpawner larvaSpawner;
@@ -577,11 +584,12 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
         this.random        = null;
         this.runtimeRandom = setup.getRuntimeRandom();
 
-        this.rulesVersion   = setup.getRulesVersion();
-        this.gameSettings   = null;
-        this.cheatsEnabled  = setup.getCheatsEnabled() == CHEATS_PERMITTED;
-        this.replayPlayback = false;
-        this.playerSlots    = null;
+        this.rulesVersion  = setup.getRulesVersion();
+        this.gameSettings  = null;
+        this.cheatsEnabled = setup.getCheatsEnabled() == CHEATS_PERMITTED;
+        this.replayGame    = false;
+        this.replayFlag    = 0;
+        this.playerSlots   = null;
 
         this.engineGame      = null;
         this.bulletAllocator = null;
@@ -634,6 +642,8 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
         this.pluginSystem           = new ScrGamePluginSystem(this);
         this.interfaceLink          = new InterfaceLink(this);
 
+        this.interfaceLink.getMessageLines().setReplayFlag(this::isReplayPlayback);
+
         this.frameSequence  = new FrameSequence(this);
         this.orderBehaviors = new NativeOrderTable(this).createBehaviors();
 
@@ -684,6 +694,7 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
         this.unitTargeting   = new UnitTargeting(this);
         this.unitTurret      = new UnitTurret(this);
 
+        this.chatRecipients  = new ChatRecipients(this);
         this.playerDeparture = new PlayerDeparture(this);
 
         this.larvaSpawner            = new LarvaSpawner(this);
@@ -1067,19 +1078,104 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
     }
 
     /**
-     * @return the game options the world was started with, or {@code null} when not established
+     * @return the game options of the running game, or {@code null} when not established
      */
     public @Nullable GameSettings getGameSettings() {
         return this.gameSettings;
     }
 
     /**
-     * Sets the game options the world was started with (the game-option block, for example the victory condition).
+     * Sets the game options of the running game (the game-option block, for example the victory condition).
      *
      * @param gameSettings the established options
      */
     public void setGameSettings(@NotNull GameSettings gameSettings) {
         this.gameSettings = gameSettings;
+    }
+
+    /**
+     * Rebuilds the game options from the game information block ({@link GameContext#getGameInformation()}), whose option bytes a write or a
+     * restored state snapshot changed. The players that create melee units keep doing so. A game without the block keeps its options.
+     */
+    public void updateGameSettings() {
+        byte[] information = this.gameContext.getGameInformation();
+
+        if (information == null) {
+            return;
+        }
+
+        GameSettings current = this.gameSettings;
+        boolean[] meleeUnitPlayers = new boolean[PlayerTable.PLAYABLE_PLAYER_SLOTS];
+
+        for (int player = 0; player < meleeUnitPlayers.length; player++) {
+            meleeUnitPlayers[player] = current != null && current.createsMeleeUnitsForPlayer(player);
+        }
+
+        this.gameSettings = ReplaySettings.read(information,
+                                                ReplayHeaderBuilder.GAME_OPTIONS_OFFSET - GameContext.GAME_INFORMATION_OFFSET,
+                                                meleeUnitPlayers);
+    }
+
+    /**
+     * Makes the running game follow the option bytes of its game information block, which a write or a load changed: the game options
+     * ({@link #updateGameSettings()}), the cheats, the team size of the selections, and, when the teams option changed, the active-player walk
+     * of the triggers ({@link ScrTriggerContext#setTeamWalk}).
+     */
+    public void applyGameOptions() {
+        int previousTeams = this.gameSettings instanceof ReplaySettings previous ? previous.getTeamsEnabled() : 0;
+
+        this.updateGameSettings();
+
+        if (!(this.gameSettings instanceof ReplaySettings settings)) {
+            return;
+        }
+
+        this.setCheatsEnabled(settings.getCheatsEnabled());
+
+        UnitSelection selection = this.getSelection();
+        ScrTriggerContext triggers = this.getTriggerContext();
+
+        if (selection != null) {
+            selection.setTeamSize(this.isTeamGame() ? StartingUnitLoader.TeamStart.findTeamSize(settings.getTeamsEnabled()) : 0);
+        }
+
+        if (triggers != null && settings.getTeamsEnabled() != previousTeams) {
+            triggers.setTeamWalk(this.isTeamGame());
+        }
+    }
+
+    /**
+     * Tests whether the running game is a network game: a live game with a multiplayer session, or the playback of a recorded network game
+     * ({@link GameSetup#recordsNetworkGame()}).
+     *
+     * @return {@code true} if the game is a network game, {@code false} otherwise
+     */
+    public boolean isNetworkGame() {
+        ScrTriggerContext triggers = this.getTriggerContext();
+
+        return triggers != null && triggers.getMultiplayerSession() != 0 || this.isReplayPlayback() && this.setup.recordsNetworkGame();
+    }
+
+    /**
+     * Tests whether the running game is a team game: a network game ({@link #isNetworkGame()}) whose teams option is set. A game without triggers
+     * is one by its teams option alone.
+     *
+     * @return {@code true} if the game is a team game, {@code false} otherwise
+     */
+    public boolean isTeamGame() {
+        return this.gameSettings instanceof ReplaySettings settings && settings.getTeamsEnabled() != 0 &&
+               (this.getTriggerContext() == null || this.isNetworkGame());
+    }
+
+    /**
+     * Tests whether the options of the running game allow alliances ({@link PlayerRelations#areAlliancesAllowed(int, int)}); a game without
+     * recorded options allows none.
+     *
+     * @return {@code true} if the game options allow alliances, {@code false} otherwise
+     */
+    public boolean areAlliancesAllowed() {
+        return this.gameSettings instanceof ReplaySettings settings &&
+               PlayerRelations.areAlliancesAllowed(settings.getAlliesEnabled(), settings.getTournamentMode());
     }
 
     /**
@@ -1113,19 +1209,44 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
     }
 
     /**
-     * @return {@code true} if the world plays a replay, {@code false} otherwise
+     * @return {@code true} if the game was started as the playback of a replay, whatever the replay flag ({@link #getReplayFlag()}) holds, {@code false} otherwise
      */
-    public boolean isReplayPlayback() {
-        return this.replayPlayback;
+    public boolean isReplayGame() {
+        return this.replayGame;
     }
 
     /**
-     * Sets whether the world plays a replay.
+     * @return {@code true} if the world plays a replay, {@code false} otherwise
+     */
+    public boolean isReplayPlayback() {
+        return this.replayFlag != 0;
+    }
+
+    /**
+     * @return the replay flag: {@code 1} in replay playback and {@code 0} in a live game, or the value an EUD write stored
+     */
+    public int getReplayFlag() {
+        return this.replayFlag;
+    }
+
+    /**
+     * Sets whether the world plays a replay, and the replay flag to match.
      *
      * @param replayPlayback {@code true} if the world plays a replay
      */
     public void setReplayPlayback(boolean replayPlayback) {
-        this.replayPlayback = replayPlayback;
+        this.replayGame = replayPlayback;
+        this.replayFlag = replayPlayback ? 1 : 0;
+    }
+
+    /**
+     * Sets the replay flag. A nonzero value makes the rules that ask {@link #isReplayPlayback()} take the game for a replay; the running replay
+     * session keeps the source of its commands.
+     *
+     * @param replayFlag the replay flag
+     */
+    public void setReplayFlag(int replayFlag) {
+        this.replayFlag = replayFlag;
     }
 
     /**
@@ -2313,6 +2434,13 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
     }
 
     /**
+     * @return the {@link ChatRecipients} system of this game
+     */
+    public @NotNull ChatRecipients getChatRecipients() {
+        return this.chatRecipients;
+    }
+
+    /**
      * @return the {@link PlayerDeparture} system of this game
      */
     public @NotNull PlayerDeparture getPlayerDeparture() {
@@ -3178,7 +3306,7 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
     /**
      * Writes the local values of this part into the local section of a state snapshot.
      * <p>
-     * Writes the state of the C runtime generator ({@link RuntimeRandom#writeSnapshot}), the temporary creep flag of the map tiles
+     * Writes the state of the C runtime generator ({@link RuntimeRandom#writeSnapshot}), the replay flag, the temporary creep flag of the map tiles
      * ({@link GameMap#writeLocalSnapshot}), the local state of the interface link ({@link InterfaceLink#writeLocalSnapshot}), the local vision
      * ({@link LocalVision#writeLocalSnapshot}) and the linked selection nodes ({@link SelectionImages#writeLocalSnapshot}), the values that follow
      * the local machine and that the state hash and {@link #writeSnapshot} leave out.
@@ -3188,6 +3316,9 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
     @Override
     public void writeLocalSnapshot(@NotNull StateSnapshotWriter writer) {
         this.runtimeRandom.writeSnapshot(writer);
+
+        writer.writeInt(this.replayFlag);
+
         this.map.writeLocalSnapshot(writer, MapTileFlags.TEMPORARY_CREEP);
         this.interfaceLink.writeLocalSnapshot(writer);
         this.localVision.writeLocalSnapshot(writer);
@@ -3203,6 +3334,9 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
     @Override
     public void readLocalSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
         this.runtimeRandom.readSnapshot(reader);
+
+        this.replayFlag = reader.readInt();
+
         this.map.readLocalSnapshot(reader, MapTileFlags.TEMPORARY_CREEP);
         this.interfaceLink.readLocalSnapshot(reader);
         this.localVision.readLocalSnapshot(reader);
@@ -3240,21 +3374,21 @@ public final class Game implements GameSystem, StateHashContributor, SnapshotCon
         hash.mix(this.map.getHeight());
         hash.mix(this.map.getTileset());
 
-        for (int tileIndex = 0; tileIndex < this.map.getTileCount(); tileIndex++) {
+        for (int tileIndex = 0; tileIndex < this.map.getStoredTileCount(); tileIndex++) {
             hash.mix(this.map.getSharedTileId(tileIndex));
         }
 
         hash.mixBoolean(this.map.hasTileFlags());
-        hash.mix(this.map.hasOverlayTiles() ? this.map.getTileCount() : -1);
+        hash.mix(this.map.hasOverlayTiles() ? this.map.getStoredTileCount() : -1);
 
         if (this.map.hasOverlayTiles()) {
-            for (int tileIndex = 0; tileIndex < this.map.getTileCount(); tileIndex++) {
+            for (int tileIndex = 0; tileIndex < this.map.getStoredTileCount(); tileIndex++) {
                 hash.mix(this.map.getOverlayTileId(tileIndex));
             }
         }
 
         if (this.map.hasTileFlags()) {
-            for (int tileIndex = 0; tileIndex < this.map.getTileFlagCount(); tileIndex++) {
+            for (int tileIndex = 0; tileIndex < this.map.getStoredTileCount(); tileIndex++) {
                 hash.mix(this.map.getTileFlags(tileIndex) & ~MapTileFlags.TEMPORARY_CREEP);
             }
         }

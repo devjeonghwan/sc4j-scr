@@ -20,7 +20,9 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.ValueLayout;
-import java.util.*;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 
 /**
  * Tests the sprite sheet of a single-entry HD anim: its frames, flags, layer roles and level bytes, also of the installed anims.

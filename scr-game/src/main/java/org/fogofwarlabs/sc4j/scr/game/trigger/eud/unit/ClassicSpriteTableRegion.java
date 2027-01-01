@@ -17,7 +17,8 @@ import java.io.IOException;
  * Serves the classic sprite table through pool links, identity fields and per-entry storage.
  * Invalid link, owner and sprite-id writes remain in shadows until a supported replacement clears their flags.
  * Identity writes store the selection index first, then any supported owner and sprite id. Index-word writes clear
- * the reserved word and dimensions. Other DWORDs retain their own storage without changing the sprite.
+ * the reserved word and dimensions. Other DWORDs retain their own storage without changing the sprite; an unmasked write of one stores its amount
+ * whatever the modifier.
  */
 public final class ClassicSpriteTableRegion implements ClassicRegion {
     /**
@@ -262,6 +263,25 @@ public final class ClassicSpriteTableRegion implements ClassicRegion {
             case INDEX_WORD -> this.pool.getSprite(entry).setRawDimensions(0, 0, 0);
             default -> this.storage[entry * DWORDS_PER_ENTRY + field / Integer.BYTES] = value;
         }
+    }
+
+    /**
+     * Computes the DWORD an unmasked SetDeaths modification of an aligned DWORD stores ({@link #writeModified}). Set To stores the amount without
+     * reading the current value; other modifiers read and modify it. A region that stores the amount whatever the modifier overrides this method.
+     * <p>
+     * The DWORDs with storage of their own store the amount.
+     *
+     * @param offset   the byte offset of the DWORD, with four bytes inside the region
+     * @param modifier the trigger modifier ({@link org.fogofwarlabs.sc4j.scr.game.trigger.TriggerModifiers})
+     * @param amount   the amount
+     * @return the DWORD
+     */
+    @Override
+    public int computeModified(int offset, int modifier, int amount) {
+        return switch (offset % ENTRY_SIZE) {
+            case PREVIOUS_LINK, NEXT_LINK, IDENTITY, INDEX_WORD -> ClassicRegion.super.computeModified(offset, modifier, amount);
+            default -> amount;
+        };
     }
 
     /**

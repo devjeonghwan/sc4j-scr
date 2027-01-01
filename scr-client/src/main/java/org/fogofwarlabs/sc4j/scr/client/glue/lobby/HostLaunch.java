@@ -266,7 +266,7 @@ public final class HostLaunch extends LanLaunch {
      * @param localSlot the room slot index of the local player
      * @return {@code true} if the room holds the whole setup, {@code false} if a request was sent
      * @implSpec In a melee game the setup also has the computer slots, in slot order, with their races. They leave out the slots of the listed players
-     * and are requested until the room held all of them once.
+     *         and are requested until the room held all of them once.
      */
     @Override
     boolean requestSetup(@NotNull ScrGameRoom lobby, int localSlot) {

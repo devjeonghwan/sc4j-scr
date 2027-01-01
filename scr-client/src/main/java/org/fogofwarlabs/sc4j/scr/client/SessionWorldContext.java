@@ -1,14 +1,14 @@
 package org.fogofwarlabs.sc4j.scr.client;
 
 import org.fogofwarlabs.sc4j.engine.client.render.RenderTarget;
-import org.fogofwarlabs.sc4j.scr.client.world.ScrGameView;
-import org.fogofwarlabs.sc4j.scr.client.world.ScrWorldPass;
-import org.fogofwarlabs.sc4j.scr.client.world.WorldOverlayState;
+import org.fogofwarlabs.sc4j.scr.client.configuration.ClientOptions;
+import org.fogofwarlabs.sc4j.scr.client.world.*;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrDrawList;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.render.SceneRenderer;
 import org.fogofwarlabs.sc4j.scr.render.WorldRenderer;
+import org.fogofwarlabs.sc4j.scr.render.ui.InterfaceRenderer;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -18,21 +18,40 @@ import java.io.IOException;
  * Provides the values of the loaded game that the layers of the world pass ({@link ScrWorldPass}) read. Its methods require a loaded game.
  */
 final class SessionWorldContext implements ScrWorldPass.Context {
+    private final @NotNull ClientOptions options;
     private final @NotNull ClientGames games;
+    private final @NotNull ClientContextSource contexts;
     private final @NotNull AssetWarnings warnings;
+    private final @NotNull WorldGraphics graphics;
+
     private final @NotNull PluginOverlay plugins;
+    private final @NotNull ScrCameraDriver cameraDriver;
+    private final @NotNull StarBackground stars;
 
     /**
      * Creates a {@link SessionWorldContext} instance.
      *
-     * @param games    the loaded game
-     * @param warnings shows the rendering warnings
-     * @param plugins  draws the ground commands of the game's plugins
+     * @param options      the options of the run, which choose the HD skin
+     * @param games        the loaded game
+     * @param contexts     the client resources with the interface renderer
+     * @param warnings     shows the rendering warnings
+     * @param graphics     the shown graphics
+     * @param plugins      draws the ground commands of the game's plugins
+     * @param cameraDriver the camera driver, whose star scroll follows the camera
+     * @param stars        the star background below the terrain
      */
-    SessionWorldContext(@NotNull ClientGames games, @NotNull AssetWarnings warnings, @NotNull PluginOverlay plugins) {
+    SessionWorldContext(@NotNull ClientOptions options, @NotNull ClientGames games, @NotNull ClientContextSource contexts,
+                        @NotNull AssetWarnings warnings, @NotNull WorldGraphics graphics, @NotNull PluginOverlay plugins,
+                        @NotNull ScrCameraDriver cameraDriver, @NotNull StarBackground stars) {
+        this.options  = options;
         this.games    = games;
+        this.contexts = contexts;
         this.warnings = warnings;
-        this.plugins  = plugins;
+        this.graphics = graphics;
+
+        this.plugins      = plugins;
+        this.cameraDriver = cameraDriver;
+        this.stars        = stars;
     }
 
     /**
@@ -121,5 +140,34 @@ final class SessionWorldContext implements ScrWorldPass.Context {
     @Override
     public void paintGround(@NotNull RenderTarget target, int width, int height, @NotNull WorldRenderer renderer) {
         this.plugins.drawGround(target, width, height, renderer);
+    }
+
+    /**
+     * Draws the star background into the world view's target ({@link SceneRenderer#drawExternal}).
+     *
+     * @param target   the target
+     * @param width    the target width in pixels
+     * @param height   the target height in pixels
+     * @param renderer the world renderer of the pass, whose view is the window's part of the target
+     * @implSpec Loads the stars of the graphics mode that the world is drawn in ({@link WorldSkin#getDrawnAssetSet()}); stars that cannot be read
+     *         leave an asset warning. The star scroll follows the jumps of the camera before it is drawn.
+     */
+    @Override
+    public void paintStars(@NotNull RenderTarget target, int width, int height, @NotNull WorldRenderer renderer) {
+        InterfaceRenderer interfaceRenderer = this.contexts.findInterfaceRenderer();
+
+        if (interfaceRenderer == null) {
+            return;
+        }
+
+        try {
+            this.stars.load(this.contexts.require().getResources(), interfaceRenderer,
+                            this.graphics.getSkin().getDrawnAssetSet(), this.options.getHdSkin());
+        } catch (IOException exception) {
+            this.warnings.show("Stars: " + exception.getMessage());
+        }
+
+        this.cameraDriver.followJumps();
+        this.stars.draw(interfaceRenderer, target, width, height, renderer);
     }
 }

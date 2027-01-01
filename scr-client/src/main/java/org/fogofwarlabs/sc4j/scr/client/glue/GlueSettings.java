@@ -12,7 +12,10 @@ import org.fogofwarlabs.sc4j.scr.client.configuration.ScrOptions;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.function.*;
+import java.util.function.Consumer;
+import java.util.function.IntConsumer;
+import java.util.function.IntSupplier;
+import java.util.function.Predicate;
 
 /**
  * Keeps the menu choices of the run: the client's options ({@link ScrOptions}) and the run's engine settings (vertical sync, window mode and,

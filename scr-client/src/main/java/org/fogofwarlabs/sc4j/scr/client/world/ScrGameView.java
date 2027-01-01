@@ -61,6 +61,8 @@ import org.fogofwarlabs.sc4j.scr.game.terrain.TerrainContours;
 import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.ClassicMemoryReader;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.ClassicStatTextRegion;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.ClassicWireframeRegion;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.DrawnSpriteRows;
 import org.fogofwarlabs.sc4j.scr.game.unit.*;
 import org.fogofwarlabs.sc4j.scr.game.visibility.LocalVision;
 import org.jetbrains.annotations.NotNull;
@@ -332,6 +334,39 @@ public final class ScrGameView implements GameView {
     }
 
     /**
+     * Returns the width of the map the world and the minimap show: the map's current width ({@link GameMap#getWidth}), limited to {@code 1} through
+     * {@link GameMap#MAXIMUM_DIMENSION}.
+     *
+     * @return the shown width in tiles
+     */
+    public int getShownMapWidth() {
+        return Math.clamp(this.getMap().getWidth(), 1, GameMap.MAXIMUM_DIMENSION);
+    }
+
+    /**
+     * Returns the height of the map the world and the minimap show: the map's current height ({@link GameMap#getHeight}), limited to {@code 1}
+     * through {@link GameMap#MAXIMUM_DIMENSION}.
+     *
+     * @return the shown height in tiles
+     */
+    public int getShownMapHeight() {
+        return Math.clamp(this.getMap().getHeight(), 1, GameMap.MAXIMUM_DIMENSION);
+    }
+
+    /**
+     * Finds the tile of the map for a tile of the shown map.
+     *
+     * @param tileIndex the row-major tile index in the shown size ({@link #getShownMapWidth})
+     * @return the row-major tile index in the map's current size
+     */
+    public int getMapTileIndex(int tileIndex) {
+        int shownWidth = this.getShownMapWidth();
+        int mapWidth = this.getMap().getWidth();
+
+        return shownWidth == mapWidth ? tileIndex : tileIndex / shownWidth * mapWidth + tileIndex % shownWidth;
+    }
+
+    /**
      * @return the player table of the game
      */
     public @NotNull PlayerTable getPlayerTable() {
@@ -452,6 +487,13 @@ public final class ScrGameView implements GameView {
     }
 
     /**
+     * @return {@code true} if the game is a team game ({@link Game#isTeamGame()}), {@code false} otherwise
+     */
+    public boolean isTeamGame() {
+        return this.game.isTeamGame();
+    }
+
+    /**
      * @return the frame state of the game, or {@code null} before the first frame
      */
     public @Nullable GameFrame getGameFrame() {
@@ -545,6 +587,13 @@ public final class ScrGameView implements GameView {
      */
     public int getRandomCallCount() {
         return this.game.getRandom().getTotalRandomCounts();
+    }
+
+    /**
+     * @return the visibility rows of the drawn sprites, which the world view fills when it collects the sprites
+     */
+    public @NotNull DrawnSpriteRows getDrawnSpriteRows() {
+        return this.game.getInterfaceLink().getDrawnSpriteRows();
     }
 
     /**
@@ -856,6 +905,19 @@ public final class ScrGameView implements GameView {
     }
 
     /**
+     * Finds the frame shown for a wireframe frame ({@link ScrTriggerContext#findShownWireframe}).
+     *
+     * @param sheet the wireframe sheet
+     * @param frame the wireframe frame
+     * @return the shown frame, the frame itself unless the game's triggers changed its picture
+     */
+    public int findShownWireframe(ClassicWireframeRegion.@NotNull Sheet sheet, int frame) {
+        ScrTriggerContext triggers = this.game.getTriggerContext();
+
+        return triggers == null ? frame : triggers.findShownWireframe(sheet, frame);
+    }
+
+    /**
      * Tests whether the {@code stat_txt} table the game's EUD emulation committed ({@link GameContext#getStatTextTable}) holds other
      * bytes for a string than the installed table it copies: the bytes from the string's start, and for a string whose type byte is
      * {@code 0} also the text after it. The installed table is read from the installation's resources on the first call.
@@ -1089,7 +1151,7 @@ public final class ScrGameView implements GameView {
      * is the viewed player ({@link #findViewedPlayer()}).
      *
      * @return the player this client plays, or {@code null} for an observer or a replay viewer
-     * @implSpec The player of the local slot of the game's selection.
+     * @implSpec The player of the local human of the game, which a map may change.
      */
     @Override
     public @Nullable Player findLocalPlayer() {
@@ -1246,9 +1308,10 @@ public final class ScrGameView implements GameView {
     }
 
     /**
-     * Creates an {@link IntUnaryOperator} instance that reads the game's tile IDs by row-major tile index through the
-     * {@link TerrainLayerKey#TILE} layer of its terrain ({@link #getTerrain}). The reader reads the layer at every call, so it shows the tile
-     * changes of a running game.
+     * Creates an {@link IntUnaryOperator} instance that reads the game's tile IDs by row-major tile index of the shown map
+     * ({@link #getShownMapWidth}) through the {@link TerrainLayerKey#TILE} layer of its terrain ({@link #getTerrain}), which has the loaded size;
+     * once the game changed the map's size, it reads them from the map. The reader reads at every call, so it shows the tile changes of a running
+     * game.
      *
      * @return the created {@link IntUnaryOperator} instance
      * @throws IllegalArgumentException if the terrain has no tile layer
@@ -1256,8 +1319,10 @@ public final class ScrGameView implements GameView {
     public @NotNull IntUnaryOperator createTileReader() {
         TerrainLayer tileLayer = this.getTerrain().getLayer(TerrainLayerKey.TILE);
         int columnCount = tileLayer.getGrid().getColumnCount();
+        GameMap map = this.getMap();
 
-        return tileIndex -> tileLayer.get(tileIndex % columnCount, tileIndex / columnCount);
+        return tileIndex -> map.isResized() ? map.getTileId(this.getMapTileIndex(tileIndex))
+                                            : tileLayer.get(tileIndex % columnCount, tileIndex / columnCount);
     }
 
     /**

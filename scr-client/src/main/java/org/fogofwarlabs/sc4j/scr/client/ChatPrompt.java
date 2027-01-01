@@ -10,6 +10,7 @@ import org.fogofwarlabs.sc4j.engine.client.ui.model.TextEditOperation;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrClientExtensionUtils;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.EditText;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.InputMethod;
+import org.fogofwarlabs.sc4j.scr.game.player.ChatRecipients;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -23,6 +24,10 @@ import java.util.Set;
  * to the map's key scroll. A key the line took stays held by the line until its release or its next press ({@link #isHoldingKey}).
  */
 public final class ChatPrompt {
+    /**
+     * The closed chat box.
+     */
+    public static final int MODE_CLOSED = 0;
     /**
      * Chat in a single-player game.
      */
@@ -45,15 +50,6 @@ public final class ChatPrompt {
     public static final int MODE_OBSERVERS = 5;
 
     /**
-     * The recipient byte for chat to every player.
-     */
-    static final int RECIPIENT_ALL = 8;
-    /**
-     * The recipient byte for chat to the allies.
-     */
-    static final int RECIPIENT_ALLIES = 9;
-
-    /**
      * The live chat byte limit.
      */
     private static final int CHAT_MAXIMUM_BYTES = 78;
@@ -61,10 +57,6 @@ public final class ChatPrompt {
      * The maximum client command length.
      */
     private static final int COMMAND_MAXIMUM_LENGTH = 120;
-    /**
-     * The mode reported while the prompt is closed.
-     */
-    private static final int CLOSED_MODE = 0;
     /**
      * The combined Shift and Control modifier mask.
      */
@@ -119,11 +111,11 @@ public final class ChatPrompt {
             return MODE_ALLIES;
         }
 
-        if (recipient == RECIPIENT_ALL) {
+        if (recipient == ChatRecipients.RECIPIENT_ALL) {
             return MODE_ALL;
         }
 
-        if (alliancesAllowed && recipient == RECIPIENT_ALLIES) {
+        if (alliancesAllowed && recipient == ChatRecipients.RECIPIENT_ALLIES) {
             return MODE_ALLIES;
         }
 
@@ -159,7 +151,7 @@ public final class ChatPrompt {
     private @Nullable EditText text;
 
     /**
-     * The mode used at the most recent opening.
+     * The chat mode BYTE.
      */
     private int mode;
 
@@ -177,7 +169,7 @@ public final class ChatPrompt {
 
         this.text = null;
 
-        this.mode = CLOSED_MODE;
+        this.mode = MODE_CLOSED;
     }
 
     /**
@@ -195,17 +187,22 @@ public final class ChatPrompt {
     }
 
     /**
-     * @return the open prompt's chat mode, or {@code 0} while closed
+     * Returns the chat mode BYTE, which decides whether Enter opens or submits and who receives the submitted line: the mode the prompt opened in,
+     * {@link #MODE_CLOSED} after it closed, or the value the simulation wrote since.
+     *
+     * @return the chat mode BYTE
      */
     int getMode() {
-        return this.text == null ? CLOSED_MODE : this.mode;
+        return this.mode;
     }
 
     /**
-     * @return the mode the prompt last opened with, also after it closed (the line taken at Enter goes to these recipients)
+     * Sets the chat mode BYTE; the open line stays open and a closed one closed.
+     *
+     * @param mode the chat mode BYTE
      */
-    int getLastMode() {
-        return this.mode;
+    void setMode(int mode) {
+        this.mode = mode;
     }
 
     /**
@@ -243,14 +240,14 @@ public final class ChatPrompt {
     }
 
     /**
-     * Closes the prompt and returns its line.
+     * Closes the prompt ({@link #close()}) and returns its line.
      *
      * @return the typed line, empty while closed
      */
     @NotNull String take() {
         EditText line = this.text;
 
-        this.text = null;
+        this.close();
 
         return line == null ? "" : line.getText();
     }
@@ -350,9 +347,10 @@ public final class ChatPrompt {
     }
 
     /**
-     * Closes the prompt without taking its line.
+     * Closes the prompt without taking its line and resets the chat mode to {@link #MODE_CLOSED}.
      */
     void close() {
         this.text = null;
+        this.mode = MODE_CLOSED;
     }
 }

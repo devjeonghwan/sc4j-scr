@@ -4,6 +4,7 @@ import org.fogofwarlabs.sc4j.engine.app.SceneClient;
 import org.fogofwarlabs.sc4j.engine.client.game.GameScreen;
 import org.fogofwarlabs.sc4j.scr.client.configuration.ClientOptions;
 import org.fogofwarlabs.sc4j.scr.client.extension.ScrTextPresenter;
+import org.fogofwarlabs.sc4j.scr.client.ui.console.ConsoleModel;
 import org.fogofwarlabs.sc4j.scr.client.world.GameViewport;
 import org.jetbrains.annotations.NotNull;
 
@@ -117,12 +118,23 @@ final class InterfaceBuilder {
 
     /**
      * Updates the console of the loaded game for the state after the frames of the pass ({@link GameInterface#update}), with the command display of
-     * the game screen. The interface is built for a new state before ({@link #follow}).
+     * the game screen. The interface is built for a new state before ({@link #follow}). The console of a live game shows the local player of the
+     * session ({@link ClientSession#getLocalPlayer()}), which the game's map can change.
      *
      * @throws IllegalStateException if the game has no interface
      */
     void updateConsole() {
         this.follow();
+
+        ClientSession session = this.games.requireSession();
+        ConsoleModel model = this.games.findConsoleModel();
+
+        if (session.isLive() && model != null) {
+            int player = session.getLocalPlayer();
+
+            this.games.setConsolePlayer(player);
+            model.changeOwnLocalPlayer(player);
+        }
 
         GameScreen screen = GameScene.findScreen(this.client);
 

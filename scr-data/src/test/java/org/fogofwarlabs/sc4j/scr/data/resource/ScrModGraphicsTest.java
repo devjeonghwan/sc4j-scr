@@ -93,6 +93,6 @@ final class ScrModGraphicsTest {
         layers.put("teamcolor", ImageFileWriterUtils.encodeDxt5(ATLAS_SIZE, ATLAS_SIZE, new byte[rgba.length]));
 
         return ImageFileWriterUtils.encodeAnim(AnimTextureUtils.UNIT_SCALE, CANVAS_SIZE, CANVAS_SIZE,
-                                            List.of(new int[]{0, 0, 0, 0, ATLAS_SIZE, ATLAS_SIZE, 0}), layers);
+                                               List.of(new int[]{0, 0, 0, 0, ATLAS_SIZE, ATLAS_SIZE, 0}), layers);
     }
 }

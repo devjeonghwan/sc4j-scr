@@ -23,11 +23,7 @@ import org.fogofwarlabs.sc4j.scr.client.world.ClientCamera;
 import org.fogofwarlabs.sc4j.scr.client.world.GameViewport;
 import org.fogofwarlabs.sc4j.scr.client.world.ScrCameraDriver;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
-import org.fogofwarlabs.sc4j.scr.game.extension.ScrCameraInput;
-import org.fogofwarlabs.sc4j.scr.game.extension.ScrInputModifiers;
-import org.fogofwarlabs.sc4j.scr.game.extension.ScrInputPlugin;
-import org.fogofwarlabs.sc4j.scr.game.extension.ScrMouseInput;
-import org.fogofwarlabs.sc4j.scr.game.extension.VirtualKeys;
+import org.fogofwarlabs.sc4j.scr.game.extension.*;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.visibility.LocalVision;
 import org.jetbrains.annotations.NotNull;
@@ -144,6 +140,7 @@ final class GameClientState implements ClientState {
      */
     private final @NotNull GamePluginInput pluginInput;
 
+    private final @NotNull GameDialogs dialogs;
     private final @NotNull GameDialogLayers dialogLayers;
     private final @NotNull PlayerDialogs playerDialogs;
     private final @NotNull ReplayPlayback playback;
@@ -190,6 +187,7 @@ final class GameClientState implements ClientState {
      * @param chatInput        the input of the typed line
      * @param localInput       the input state that the running game reads
      * @param accelerators     the accelerators of the game
+     * @param dialogs          determines whether a dialog is open over the game, which then keeps the wheel from the plugins
      * @param dialogLayers     the open dialogs of the game
      * @param playerDialogs    the alliance, vision and Messaging dialogs
      * @param playback         the playback, which Space and the replay seek bar control
@@ -201,9 +199,9 @@ final class GameClientState implements ClientState {
                     @NotNull ViewGeometry geometry, @NotNull WindowPointer pointer, @NotNull GamePointer gamePointer,
                     @NotNull ScrCameraDriver cameraDriver, @NotNull MouseCamera mouseCamera, @NotNull InterfaceCapture capture,
                     @NotNull ChatPrompt chatPrompt, @NotNull ChatInput chatInput, @NotNull LocalInput localInput,
-                    @NotNull GameAcceleratorHandler accelerators, @NotNull GameDialogLayers dialogLayers, @NotNull PlayerDialogs playerDialogs,
-                    @NotNull ReplayPlayback playback, @NotNull UnitInspection inspection, @NotNull DeveloperHud developerHud,
-                    @NotNull InterfaceBuilder interfaceBuilder) {
+                    @NotNull GameAcceleratorHandler accelerators, @NotNull GameDialogs dialogs, @NotNull GameDialogLayers dialogLayers,
+                    @NotNull PlayerDialogs playerDialogs, @NotNull ReplayPlayback playback, @NotNull UnitInspection inspection,
+                    @NotNull DeveloperHud developerHud, @NotNull InterfaceBuilder interfaceBuilder) {
         this.client   = client;
         this.games    = games;
         this.warnings = warnings;
@@ -220,6 +218,7 @@ final class GameClientState implements ClientState {
         this.accelerators = accelerators;
         this.pluginInput  = new GamePluginInput();
 
+        this.dialogs       = dialogs;
         this.dialogLayers  = dialogLayers;
         this.playerDialogs = playerDialogs;
         this.playback      = playback;
@@ -431,7 +430,7 @@ final class GameClientState implements ClientState {
     /**
      * Handles a pointer movement, a button or a wheel movement on the map, the map step of the input route: a pointer move follows the map pointer
      * ({@link #moveMapPointer}), a button goes to the minimap and the map while the console is shown ({@link #handleInterfaceButton}), else
-     * starts a camera pan or selects ({@link #handleViewButton}), and a wheel movement scrolls the messages or zooms ({@link #onScrolled}).
+     * starts a camera pan or selects ({@link #handleViewButton}), and a wheel movement goes to {@link #onScrolled}.
      *
      * @param event the event
      * @return {@code true} if the map took the event, {@code false} otherwise and for a pointer move
@@ -671,16 +670,21 @@ final class GameClientState implements ClientState {
     }
 
     /**
-     * Handles a mouse wheel movement.
+     * Handles a mouse wheel movement: the open message history scrolls, else the game's plugins see it ({@link #turnPluginWheel}), else the camera
+     * zooms.
      *
      * @param verticalOffset the vertical wheel offset, negative toward the user
-     * @return {@code true} if the message history scrolled or the camera zoomed, {@code false} otherwise
+     * @return {@code true} if the message history scrolled, a plugin consumed the movement or the camera zoomed, {@code false} otherwise
      */
     boolean onScrolled(double verticalOffset) {
         GameMenus menus = this.games.findMenus();
 
         // The open message history consumes wheel events first.
         if (verticalOffset != 0 && menus != null && menus.scrollChatHistory(verticalOffset < 0)) {
+            return true;
+        }
+
+        if (verticalOffset != 0 && this.turnPluginWheel(verticalOffset)) {
             return true;
         }
 
@@ -768,6 +772,8 @@ final class GameClientState implements ClientState {
             return false;
         }
 
+        this.localInput.supplyLocalInterface();
+
         ClientCamera camera = session.getCamera();
         boolean consumed = this.pluginInput.pressButton(plugins, pluginButton, toPluginModifiers(modifiers),
                                                         camera.getMapPixelX(this.pointer.getX()),
@@ -799,6 +805,8 @@ final class GameClientState implements ClientState {
             return false;
         }
 
+        this.localInput.supplyLocalInterface();
+
         ClientCamera camera = session.getCamera();
         boolean consumed = this.pluginInput.releaseButton(plugins, pluginButton, toPluginModifiers(modifiers),
                                                           camera.getMapPixelX(this.pointer.getX()),
@@ -810,12 +818,72 @@ final class GameClientState implements ClientState {
     }
 
     /**
-     * Resets the interface state of the client that belongs to one game, at the start of the next one: the Center View scroll and the chat mode,
-     * the menu of the previous game, a drag, a pending double press and the typed line.
+     * Delivers a mouse wheel movement to the game's plugins while the pointer is on the map view ({@link GamePointer#isOverMap()}), not on the
+     * minimap or the replay side bar, and no dialog is open over the game ({@link GameDialogs#isOpen()}), with the map position under the pointer.
+     *
+     * @param verticalOffset the vertical wheel offset, negative toward the user
+     * @return {@code true} if a plugin consumed the movement, {@code false} otherwise
+     */
+    private boolean turnPluginWheel(double verticalOffset) {
+        ClientSession session = this.games.findSession();
+
+        if (session == null || !this.gamePointer.isOverMap() || this.dialogs.isOpen()) {
+            return false;
+        }
+
+        float x = this.pointer.getX();
+        float y = this.pointer.getY();
+
+        if (this.gamePointer.isOverMinimap() || this.games.requireConsoleView().isSideBarHit(x, y)) {
+            return false;
+        }
+
+        ScrInputPlugin[] plugins = session.getView().getGamePlugins().getInputPlugins();
+
+        if (plugins.length == 0) {
+            return false;
+        }
+
+        this.localInput.supplyLocalInterface();
+
+        ClientCamera camera = session.getCamera();
+        boolean consumed = this.pluginInput.turnWheel(plugins, verticalOffset, this.findHeldPluginModifiers(), camera.getMapPixelX(x),
+                                                      camera.getMapPixelY(y));
+
+        this.localInput.applyWrites();
+
+        return consumed;
+    }
+
+    /**
+     * Finds the modifier mask the game's plugins see from the keys that are down, for an input event without a modifier mask.
+     *
+     * @return the held Shift, Control and Alt keys ({@link ScrInputModifiers} bits)
+     */
+    private int findHeldPluginModifiers() {
+        int modifiers = 0;
+
+        if (this.client.isKeyDown(Key.LEFT_SHIFT) || this.client.isKeyDown(Key.RIGHT_SHIFT)) {
+            modifiers |= ScrInputModifiers.SHIFT;
+        }
+
+        if (this.client.isKeyDown(Key.LEFT_CONTROL) || this.client.isKeyDown(Key.RIGHT_CONTROL)) {
+            modifiers |= ScrInputModifiers.CONTROL;
+        }
+
+        if (this.client.isKeyDown(Key.LEFT_ALT) || this.client.isKeyDown(Key.RIGHT_ALT)) {
+            modifiers |= ScrInputModifiers.ALT;
+        }
+
+        return modifiers;
+    }
+
+    /**
+     * Resets the interface state of the client that belongs to one game, at the start of the next one: the Center View scroll, the menu
+     * of the previous game, a drag, a pending double press and the typed line with the chat mode.
      */
     void resetGameInterface() {
         this.cameraDriver.reset();
-        this.localInput.resetChatMode();
         this.games.closeMenus();
 
         this.capture.cancel();

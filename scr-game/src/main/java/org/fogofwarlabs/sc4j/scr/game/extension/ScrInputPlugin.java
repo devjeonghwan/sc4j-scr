@@ -4,9 +4,9 @@ import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.LocalView;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * A game plugin that receives the local input of its game: the keys, the mouse buttons over the map, the chat lines and the presses of the command
- * card, each until a plugin consumes it. It also decides which camera input is blocked, whether keys reach it while the triggers pause the game and
- * whether the pointer moves at the resume.
+ * A game plugin that receives the local input of its game: the keys, the mouse buttons and the mouse wheel over the map, the chat lines and the
+ * presses of the command card, each until a plugin consumes it. It also decides which camera input is blocked, whether keys reach it while the
+ * triggers pause the game and whether the pointer moves at the resume.
  * <p>
  * The plugin turns local input into simulation input only through mod commands: it queues mod commands of the local player through the submitter of
  * the game's local client ({@link ScrLocalClient#getModCommandSubmitter()}), which a live session supplies after the plugin is created; the game's
@@ -45,6 +45,18 @@ public interface ScrInputPlugin extends ScrGamePlugin {
      * @return {@code true} if the plugin consumed the press, which then reaches neither the later plugins nor the game, {@code false} otherwise
      */
     default boolean onMouseInput(@NotNull ScrMouseInput input) {
+        return false;
+    }
+
+    /**
+     * Called when the local player turns the mouse wheel over the map of a running game, live or replayed, before the client's own wheel zoom. The
+     * plugins see an input in extension order until one consumes it. The client delivers a movement over the map view only: not over the console,
+     * its minimap and dialogs or the replay side bar, nor while a game menu or dialog is open; the open message history takes the wheel first.
+     *
+     * @param input the wheel input
+     * @return {@code true} if the plugin consumed the movement, which then reaches neither the later plugins nor the game, {@code false} otherwise
+     */
+    default boolean onMouseWheelInput(@NotNull ScrMouseWheelInput input) {
         return false;
     }
 

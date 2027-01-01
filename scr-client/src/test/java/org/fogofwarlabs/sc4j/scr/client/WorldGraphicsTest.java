@@ -20,7 +20,7 @@ final class WorldGraphicsTest {
      * The launch options of a hidden client whose data folder does not exist.
      */
     private static final @NotNull String @NotNull [] CLIENT_ARGUMENTS = {"--replay", "absent.rep", "--hidden", "--control", "0",
-                                                                              "--data", "absent-data"};
+                                                                         "--data", "absent-data"};
 
     private @NotNull ScrClientScenario scenario;
 

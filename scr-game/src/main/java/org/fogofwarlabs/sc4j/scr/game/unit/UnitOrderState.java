@@ -60,7 +60,7 @@ public final class UnitOrderState {
     public static final @NotNull ColumnKey<IntColumn> SECONDARY_ORDER_POSITION_COLUMN = ColumnKey.ofInt("secondaryOrderPosition", 0, ColumnReset.KEEP)
                                                                                                  .withScope(StateScope.MACHINE);
     /**
-     * The four classic event bytes as a DWORD ({@link Unit#getClassicEventBytes()}).
+     * The three classic event bytes ({@link Unit#getClassicEventBytes()}).
      */
     public static final @NotNull ColumnKey<IntColumn> CLASSIC_EVENT_BYTES_COLUMN = ColumnKey.ofInt("classicEventBytes", 0, ColumnReset.KEEP)
                                                                                             .withScope(StateScope.MACHINE);

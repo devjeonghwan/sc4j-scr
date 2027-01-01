@@ -2,11 +2,7 @@ package org.fogofwarlabs.sc4j.scr.client;
 
 import org.fogofwarlabs.sc4j.base.file.LocalFile;
 import org.fogofwarlabs.sc4j.engine.app.SceneClient;
-import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
-import org.fogofwarlabs.sc4j.engine.client.input.InputHandler;
-import org.fogofwarlabs.sc4j.engine.client.input.Key;
-import org.fogofwarlabs.sc4j.engine.client.input.KeyModifier;
-import org.fogofwarlabs.sc4j.engine.client.input.PointerButton;
+import org.fogofwarlabs.sc4j.engine.client.input.*;
 import org.fogofwarlabs.sc4j.engine.client.ui.UiLayer;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.InputMethod;
 import org.fogofwarlabs.sc4j.scr.client.ui.dialog.ScrDialog;
@@ -39,6 +35,7 @@ final class ClientInput implements ScrDialog.InputProcedure {
      * The event that was recorded last, until the dialog or the scene passes it to the active client state ({@link #takePendingInput}).
      */
     private final @NotNull PendingInput pendingInput;
+    private final @NotNull InterfaceCapture capture;
     private final @NotNull GameRequests requests;
 
     /**
@@ -61,14 +58,15 @@ final class ClientInput implements ScrDialog.InputProcedure {
      * @param gameState    the client state over the game
      * @param accelerators the accelerators of the game
      * @param chatPrompt   the typed line, which shows the compositions of the input method
-     * @param localInput   the input state of the running game, which records the buttons and the keys
+     * @param localInput   the input state of the running game, which records the keys
      * @param pendingInput the event that the client routes
+     * @param capture      the running drag
      * @param requests     takes the request of a dropped replay or map
      */
     ClientInput(@NotNull SceneClient client, @NotNull ClientGames games, @NotNull ClientContextSource contexts, @NotNull WindowDisplay display,
                 @NotNull ViewGeometry geometry, @NotNull WindowPointer pointer, @NotNull GlueState glueState, @NotNull GameClientState gameState,
                 @NotNull GameAcceleratorHandler accelerators, @NotNull ChatPrompt chatPrompt, @NotNull LocalInput localInput,
-                @NotNull PendingInput pendingInput, @NotNull GameRequests requests) {
+                @NotNull PendingInput pendingInput, @NotNull InterfaceCapture capture, @NotNull GameRequests requests) {
         this.client   = client;
         this.games    = games;
         this.contexts = contexts;
@@ -82,6 +80,7 @@ final class ClientInput implements ScrDialog.InputProcedure {
         this.chatPrompt   = chatPrompt;
         this.localInput   = localInput;
         this.pendingInput = pendingInput;
+        this.capture      = capture;
         this.requests     = requests;
 
         this.inputRecorder = this::recordInput;
@@ -214,9 +213,28 @@ final class ClientInput implements ScrDialog.InputProcedure {
     /**
      * Routes the present pointer position to the game's input again while the game has the window's input, which updates the dialogs' hover, the
      * running drag and the map pointer after the elements under the pointer moved.
+     * <p>
+     * A selection box ends without a selection once the simulation cleared the mouse button WORD ({@link MousePointer#getButtons()}). A drag follows
+     * the pointer moves alone, not a position the simulation wrote.
      */
     void updatePointerTarget() {
-        if (this.getInputState() == this.gameState) {
+        MousePointer mouse = this.pointer.getMouse();
+
+        if (mouse.getButtons() == 0) {
+            this.gameState.cancelSelectionBox();
+        }
+
+        if (this.getInputState() == this.gameState && !(mouse.isWritten() && this.capture.isCaptured())) {
+            this.pendingInput.routePointer();
+        }
+    }
+
+    /**
+     * Routes the pointer move that a write of the moved bit to the mouse button WORD owes ({@link MousePointer#takeMove()}) while the game has the
+     * window's input.
+     */
+    void routeWrittenMove() {
+        if (this.pointer.getMouse().takeMove() && this.getInputState() == this.gameState) {
             this.pendingInput.routePointer();
         }
     }
@@ -224,11 +242,12 @@ final class ClientInput implements ScrDialog.InputProcedure {
     /**
      * Records the input state of an event of the engine client before the layers and the scene receive it: the pointer position of a pointer move,
      * the held-button bits of a button and the native key state of a key press or release, in framebuffer pixels, which the client's screens work in.
-     * The event becomes the pending event. A button that the window reports away from the client's pointer (a pointer that a script moved) is
-     * routed at the client's pointer ({@link PendingInput#routeAtPointer}); an event of the client's pointer is routed unchanged.
+     * A button that the mouse button WORD refuses ({@link MousePointer#recordButton}) goes nowhere. The event becomes the pending event. A button
+     * that the window reports away from the client's pointer (a pointer that a script moved) is routed at the client's pointer
+     * ({@link PendingInput#routeAtPointer}); an event of the client's pointer is routed unchanged.
      *
      * @param event the event, its pointer position in logical units
-     * @return {@code true} for a button passed on at the client's pointer, {@code false} otherwise
+     * @return {@code true} for a refused button and a button passed on at the client's pointer, {@code false} otherwise
      */
     private boolean recordInput(@NotNull InputEvent event) {
         InputEvent routed = this.geometry.toFramebufferEvent(event);
@@ -237,7 +256,9 @@ final class ClientInput implements ScrDialog.InputProcedure {
             switch (routed.getType()) {
                 case POINTER_MOVED -> this.pointer.setPosition(routed.getX(), routed.getY());
                 case BUTTON_PRESSED, BUTTON_RELEASED -> {
-                    this.localInput.recordButton(routed);
+                    if (!this.pointer.getMouse().recordButton(routed)) {
+                        return true;
+                    }
 
                     if (routed.getX() != this.pointer.getX() || routed.getY() != this.pointer.getY()) {
                         this.pendingInput.routeAtPointer(routed.createAt(this.pointer.getX(), this.pointer.getY()));
@@ -245,6 +266,7 @@ final class ClientInput implements ScrDialog.InputProcedure {
                         return true;
                     }
                 }
+                case WHEEL_SCROLLED -> this.pointer.getMouse().storeDevice();
                 case KEY_PRESSED, KEY_RELEASED -> this.localInput.recordKey(routed);
                 default -> {
                 }

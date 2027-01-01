@@ -6,7 +6,6 @@ import org.fogofwarlabs.sc4j.scr.client.audio.ClientAudio;
 import org.fogofwarlabs.sc4j.scr.client.audio.Music;
 import org.fogofwarlabs.sc4j.scr.client.audio.SoundSettings;
 import org.fogofwarlabs.sc4j.scr.client.configuration.ClientOptions;
-import org.fogofwarlabs.sc4j.scr.client.ui.console.ConsoleModel;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
 import org.fogofwarlabs.sc4j.scr.game.presentation.MessageLines;
 import org.jetbrains.annotations.NotNull;
@@ -104,8 +103,7 @@ final class ClientSound {
     }
 
     /**
-     * Starts the running game music: the music race of the game start ({@link ClientSession#getMusicRace}), plus the client's
-     * music rotation outside campaigns (both set by the game start).
+     * Starts the running game music at the track the game start chose ({@link ClientSession#getMusicTrack()}).
      *
      * @param game the running session
      */
@@ -125,8 +123,7 @@ final class ClientSound {
             return;
         }
 
-        music.start(Music.getGameTrack(game.getMusicRace(), game.getReplay().getHeader().getCampaignMission(),
-                                       context.getMusicRotation().getRotation()));
+        music.start(game.getMusicTrack());
     }
 
     /**
@@ -136,9 +133,8 @@ final class ClientSound {
     void switchRadioFreeZerg() {
         ClientContext context = this.contexts.find();
         ClientSession game = this.games.findSession();
-        ConsoleModel model = this.games.findConsoleModel();
 
-        if (context == null || game == null || model == null || model.getRace() != ScrRaceIds.ZERG) {
+        if (context == null || game == null || game.getView().getGameContext().getConsoleRace() != ScrRaceIds.ZERG) {
             return;
         }
 

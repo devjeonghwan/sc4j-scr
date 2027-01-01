@@ -609,10 +609,10 @@ public final class ComputerUnitRecord {
             Object target = this.queueTargets[slot];
 
             hash.mix(target == null ? -1 : target instanceof ComputerTown targetTown
-                                        ? targetTown.getPoolIndex()
-                                        : target instanceof ComputerUnitRecord record
-                                          ? HASH_RECORD_TARGET_BASE + record.poolIndex
-                                          : HASH_REGION_TARGET_BASE + (Integer) target);
+                                           ? targetTown.getPoolIndex()
+                                           : target instanceof ComputerUnitRecord record
+                                             ? HASH_RECORD_TARGET_BASE + record.poolIndex
+                                             : HASH_REGION_TARGET_BASE + (Integer) target);
         }
 
         hash.mix(this.regionIndex);

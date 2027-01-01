@@ -18,8 +18,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tests the client-wide input steps: the recorded pointer, a button that the window reports away from it, and the event that stays pending while
- * another one is routed.
+ * Tests the client-wide input steps: the recorded pointer, a button that the window reports away from it or that the mouse button WORD refuses, and
+ * the event that stays pending while another one is routed.
  */
 final class ClientInputTest {
     private static final int NO_MODIFIERS = 0;
@@ -71,6 +71,27 @@ final class ClientInputTest {
     }
 
     @Test
+    void a_button_that_the_mouse_button_word_refuses_goes_nowhere() throws SettingValuesException {
+        ScrClient scrClient = this.scenario.createScrClient(HIDDEN_CLIENT_ARGUMENTS);
+        SceneClient client = this.scenario.getClient();
+        List<InputEvent.Type> routed = new ArrayList<>();
+
+        scrClient.input.open();
+        client.addInputHandler(event -> {
+            routed.add(event.getType());
+
+            return false;
+        });
+
+        client.handleInput(InputEvent.createPointerMoved(POINTER_X, POINTER_Y));
+        client.handleInput(InputEvent.createButtonPressed(PointerButton.LEFT, NO_MODIFIERS, POINTER_X, POINTER_Y, false));
+        client.handleInput(InputEvent.createButtonPressed(PointerButton.RIGHT, NO_MODIFIERS, POINTER_X, POINTER_Y, false));
+
+        Assertions.assertEquals(List.of(InputEvent.Type.POINTER_MOVED, InputEvent.Type.BUTTON_PRESSED), routed);
+        Assertions.assertEquals(MousePointer.LEFT_BIT, scrClient.windowPointer.getMouse().getButtons());
+    }
+
+    @Test
     void a_closed_input_receives_no_event() throws SettingValuesException {
         ScrClient scrClient = this.scenario.createScrClient(HIDDEN_CLIENT_ARGUMENTS);
 
@@ -109,15 +130,15 @@ final class ClientInputTest {
     }
 
     @Test
-    void a_written_chat_mode_stays_until_a_new_game() throws SettingValuesException {
-        LocalInput input = this.scenario.createScrClient(HIDDEN_CLIENT_ARGUMENTS).localInput;
+    void a_written_chat_mode_stays_until_the_typed_line_closes() throws SettingValuesException {
+        ScrClient scrClient = this.scenario.createScrClient(HIDDEN_CLIENT_ARGUMENTS);
 
-        input.applyInterfaceWrite(0, ChatPrompt.MODE_OBSERVERS, 0, 0);
+        scrClient.localInput.applyInterfaceWrite(0, ChatPrompt.MODE_OBSERVERS, 0, 0);
 
-        Assertions.assertEquals(ChatPrompt.MODE_OBSERVERS, input.getChatMode());
+        Assertions.assertEquals(ChatPrompt.MODE_OBSERVERS, scrClient.chatPrompt.getMode());
 
-        input.resetChatMode();
+        scrClient.chatPrompt.close();
 
-        Assertions.assertEquals(0, input.getChatMode());
+        Assertions.assertEquals(ChatPrompt.MODE_CLOSED, scrClient.chatPrompt.getMode());
     }
 }

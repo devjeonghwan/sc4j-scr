@@ -194,8 +194,8 @@ final class PluginOverlay {
         float scale = this.minimapPlacement[ConsoleView.MINIMAP_SCREEN_SCALE_INDEX];
         int clipLeft = (int) Math.floor(left);
         int clipTop = (int) Math.floor(top);
-        int clipRight = (int) Math.ceil(left + view.getMap().getWidth() * TerrainTileset.TILE_SIZE * scale);
-        int clipBottom = (int) Math.ceil(top + view.getMap().getHeight() * TerrainTileset.TILE_SIZE * scale);
+        int clipRight = (int) Math.ceil(left + view.getShownMapWidth() * TerrainTileset.TILE_SIZE * scale);
+        int clipBottom = (int) Math.ceil(top + view.getShownMapHeight() * TerrainTileset.TILE_SIZE * scale);
 
         interfaceRenderer.setClip(clipLeft, clipTop, clipRight - clipLeft, clipBottom - clipTop);
 

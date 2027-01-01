@@ -4,7 +4,6 @@ import org.fogofwarlabs.sc4j.base.exception.Exceptions;
 import org.fogofwarlabs.sc4j.engine.state.StateHash;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
-import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrFlingyTypeView;
 import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMotionUtils;
 import org.fogofwarlabs.sc4j.scr.game.movement.FlingyMovementFlags;
@@ -442,7 +441,7 @@ public final class UnitPath {
             applyAdjustedDestination(unit,
                                      game.requireGameData().getFlingyProperties(),
                                      destination,
-                                     game.getMap().getWidth() * TerrainTileset.TILE_SIZE, game.getMap().getHeight() * TerrainTileset.TILE_SIZE);
+                                     game.getMap().getPixelWidth(), game.getMap().getPixelHeight());
             unit.setStatus(unit.getStatus() & ~UnitStatusFlags.IMMOVABLE |
                            (this.request.destinationAdjusted & DESTINATION_ADJUSTED_BIT) << IMMOVABLE_STATUS_SHIFT);
         }

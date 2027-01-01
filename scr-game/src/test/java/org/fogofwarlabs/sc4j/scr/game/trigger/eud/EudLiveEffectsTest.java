@@ -98,7 +98,7 @@ final class EudLiveEffectsTest {
      */
     private static final int WRITTEN_LEVEL = 9;
     /**
-     * The first owner byte past the player slots, which the research and upgrade completion tests write for a Command Center.
+     * The first owner byte past the player slots, which the research and upgrade completion tests give a Command Center.
      */
     private static final int PAST_PLAYER = 12;
     /**
@@ -199,17 +199,6 @@ final class EudLiveEffectsTest {
      */
     private static void writeLowByte(@NotNull ClassicAddressSpace space, int address, int value) {
         space.writeDword(address, space.readDword(address) & ~BYTE_MASK | value);
-    }
-
-    /**
-     * Writes the owner byte of a unit through the classic unit table, as an EUD trigger does.
-     *
-     * @param space the classic address space
-     * @param unit  the unit
-     * @param owner the owner byte
-     */
-    private static void writeOwner(@NotNull ClassicAddressSpace space, @NotNull Unit unit, int owner) {
-        writeLowByte(space, CLASSIC_UNIT_TABLE + (unit.getIndex() - 1) * CLASSIC_UNIT_SIZE + CLASSIC_UNIT_OWNER, owner);
     }
 
 
@@ -353,7 +342,7 @@ final class EudLiveEffectsTest {
     }
 
     @Test
-    void owner_written_past_the_players_reads_its_upgrade_level_from_the_game_context() throws Exception {
+    void owner_written_past_the_players_keeps_the_owner_of_the_unit_while_its_level_row_is_the_game_context() throws Exception {
         try (GameData installedData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             ReplayRuntime runtime = createReplayRuntime(installedData);
 
@@ -370,17 +359,21 @@ final class EudLiveEffectsTest {
             Unit unit = findUnit(game, ScrUnitIds.TERRAN_SCV);
             int armorUpgrade = gameData.getUnitTypes().getArmorUpgrade(unit.getUnitId());
 
-            writeOwner(space, unit, WRITTEN_OWNER);
+            int ownerAddress = CLASSIC_UNIT_TABLE + (unit.getIndex() - 1) * CLASSIC_UNIT_SIZE + CLASSIC_UNIT_OWNER;
+            int owner = unit.getOwnerIndex();
+
+            writeLowByte(space, ownerAddress, WRITTEN_OWNER);
             space.writeDword(GAME_DATA + CLASSIC_LEVELS + WRITTEN_OWNER * CLASSIC_UPGRADES + armorUpgrade, WRITTEN_LEVEL);
 
-            Assertions.assertEquals(WRITTEN_OWNER, unit.getOwnerIndex());
-            Assertions.assertEquals(WRITTEN_LEVEL, upgrades.getLevel(unit.getOwnerIndex(), armorUpgrade),
-                                    "The armor level of the unit is the game-context byte its owner's level row addresses.");
+            Assertions.assertEquals(WRITTEN_OWNER, space.readDword(ownerAddress) & BYTE_MASK);
+            Assertions.assertEquals(owner, unit.getOwnerIndex());
+            Assertions.assertEquals(WRITTEN_LEVEL, upgrades.getLevel(WRITTEN_OWNER, armorUpgrade),
+                                    "The level of an owner past the players is the game-context byte its level row addresses.");
         }
     }
 
     @Test
-    void owner_written_past_the_players_completes_its_upgrade_on_the_game_context_bytes_its_rows_address() throws Exception {
+    void owner_past_the_players_completes_its_upgrade_on_the_game_context_bytes_its_rows_address() throws Exception {
         try (GameData installedData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             ReplayRuntime runtime = createReplayRuntime(installedData);
 
@@ -391,7 +384,7 @@ final class EudLiveEffectsTest {
             Unit building = findUnit(game, ScrUnitIds.TERRAN_COMMAND_CENTER);
             int upgrade = ScrUpgradeIds.TERRAN_INFANTRY_ARMOR;
 
-            writeOwner(space, building, PAST_PLAYER);
+            building.setOwnerIndex(PAST_PLAYER);
             writeLowByte(space, GAME_DATA + CLASSIC_LEVELS, PAST_PLAYER_MAXIMUM_LEVEL);
             writeLowByte(space, GAME_DATA + EXPANSION_BYTE, TWO_LOW_BITS);
             building.setUpgradeType(upgrade);
@@ -408,7 +401,7 @@ final class EudLiveEffectsTest {
     }
 
     @Test
-    void owner_written_past_the_players_completes_its_research_on_the_game_context_bytes_its_rows_address() throws Exception {
+    void owner_past_the_players_completes_its_research_on_the_game_context_bytes_its_rows_address() throws Exception {
         try (GameData installedData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
             ReplayRuntime runtime = createReplayRuntime(installedData);
 
@@ -421,7 +414,7 @@ final class EudLiveEffectsTest {
 
             Assertions.assertNotNull(upgrades);
 
-            writeOwner(space, building, PAST_PLAYER);
+            building.setOwnerIndex(PAST_PLAYER);
             writeLowByte(space, GAME_DATA + EXPANSION_MAXIMUM_LEVELS, TWO_LOW_BITS);
             building.setResearchType(ScrTechIds.STIM_PACKS);
             building.setUpgradeResearchTime(0);

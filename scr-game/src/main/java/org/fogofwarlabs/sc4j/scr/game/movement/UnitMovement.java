@@ -934,10 +934,10 @@ public final class UnitMovement {
                         ScrUnitTypeView unitTypes = this.game.requireGameData().getUnitTypes();
                         boolean outsideMap = positionX < (short) unitTypes.getDimensionLeft(unitType) ||
                                              positionX + (short) unitTypes.getDimensionRight(unitType) >=
-                                             this.game.getMap().getWidth() * TerrainTileset.TILE_SIZE ||
+                                             this.game.getMap().getPixelWidth() ||
                                              positionY < (short) unitTypes.getDimensionUp(unitType) ||
                                              positionY + (short) unitTypes.getDimensionDown(unitType) >=
-                                             this.game.getMap().getHeight() * TerrainTileset.TILE_SIZE;
+                                             this.game.getMap().getPixelHeight();
                         UnitSpatialIndex spatialIndex = this.game.getUnitSystem().getUnitSpatialIndex();
 
                         if (spatialIndex == null) {
@@ -1571,8 +1571,8 @@ public final class UnitMovement {
     private void updateFlyingState(@NotNull Context context, @NotNull Unit unit, int instructionLimit) {
         int unitType = unit.getUnitId();
         ScrUnitTypeView unitTypes = this.game.requireGameData().getUnitTypes();
-        int mapWidth = this.game.getMap().getWidth() * TerrainTileset.TILE_SIZE;
-        int mapHeight = this.game.getMap().getHeight() * TerrainTileset.TILE_SIZE;
+        int mapWidth = this.game.getMap().getPixelWidth();
+        int mapHeight = this.game.getMap().getPixelHeight();
         int targetX = UnitPositioning.clampCoordinate(unit.getMovementDestinationX(),
                                                       unitTypes.getDimensionLeft(unitType), unitTypes.getDimensionRight(unitType),
                                                       mapWidth,

@@ -16,10 +16,7 @@ import org.fogofwarlabs.sc4j.scr.game.ai.ComputerPlayerPhase;
 import org.fogofwarlabs.sc4j.scr.game.combat.ProjectilePhase;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameFrame;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
-import org.fogofwarlabs.sc4j.scr.game.player.Player;
-import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
-import org.fogofwarlabs.sc4j.scr.game.player.ProductionStatistics;
-import org.fogofwarlabs.sc4j.scr.game.player.UnitAccounting;
+import org.fogofwarlabs.sc4j.scr.game.player.*;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayRuntime;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.MeleeGameSetup;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
@@ -30,6 +27,7 @@ import org.fogofwarlabs.sc4j.scr.game.test.GameTestResources;
 import org.fogofwarlabs.sc4j.scr.game.test.RunningGameScenario;
 import org.fogofwarlabs.sc4j.scr.game.test.StateHashTestUtils;
 import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.ClassicGameInfoRegion;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitRegistry;
@@ -50,6 +48,10 @@ final class LiveGameReplayTest {
     private static final int FRAMES = 1500;
     private static final int MAP_SETTINGS_FRAME_COUNT = 600;
     private static final int DETAIL_FRAME_LIMIT = 20;
+    /**
+     * The frames that run after the defeat of a player.
+     */
+    private static final int DEFEAT_FRAMES = 24;
     private static final int GRANTED_MINERALS_THRESHOLD = 9000;
 
     private static final int SELECT_WORKERS_FRAME = 10;
@@ -80,6 +82,12 @@ final class LiveGameReplayTest {
      */
     private static final int TEXT_DISCARDED = 0;
     private static final int TEXT_CHEAT = 1;
+
+    /**
+     * The teams option byte of the game information and the written team count.
+     */
+    private static final int TEAMS_ADDRESS = 0x596875;
+    private static final int WRITTEN_TEAMS = 2;
 
     /**
      * The game type of a Use Map Settings game.
@@ -383,6 +391,43 @@ final class LiveGameReplayTest {
     }
 
     /**
+     * Writes the teams option of a running game as a map does, then removes its computer from play.
+     *
+     * @param runtime the started runtime of the game
+     */
+    private static void defeatComputer(@NotNull ReplayRuntime runtime) {
+        Game game = runtime.getGame();
+        byte[] information = game.getGameContext().getGameInformation();
+
+        Assertions.assertNotNull(information);
+
+        new ClassicGameInfoRegion(information, game, game.getTriggerContext()).writeByte(TEAMS_ADDRESS - ClassicGameInfoRegion.BASE, WRITTEN_TEAMS);
+
+        for (int slot = 0; slot < PlayerTable.PLAYABLE_PLAYER_SLOTS; slot++) {
+            int player = slot;
+
+            if (game.getPlayerTable().requirePlayer(player).getType() == PlayerTypes.COMPUTER) {
+                RunningGameScenario.runInCommandDispatch(runtime,
+                                                         () -> game.getPlayerDeparture().removePlayer(player, RunningGameScenario.INSTRUCTION_LIMIT));
+
+                return;
+            }
+        }
+
+        Assertions.fail("The game must have a computer.");
+    }
+
+    private static @NotNull List<@NotNull Integer> readPlayerTypes(@NotNull ReplayRuntime runtime) {
+        List<Integer> types = new ArrayList<>();
+
+        for (int player = 0; player < PlayerTable.PLAYER_SLOTS; player++) {
+            types.add(runtime.getGame().getPlayerTable().requirePlayer(player).getType());
+        }
+
+        return types;
+    }
+
+    /**
      * Writes the low integer bits as two little-endian bytes.
      *
      * @param data   the destination bytes
@@ -492,6 +537,56 @@ final class LiveGameReplayTest {
             Assertions.assertFalse(playback.step(GameSpeed.FASTEST_DURATION), "The replay ends at its recorded frame count.");
             Assertions.assertEquals(state.getRandom().getState(), playback.getGame().getRandom().getState());
             Assertions.assertEquals(state.getRandom().getTotalRandomCounts(), playback.getGame().getRandom().getTotalRandomCounts());
+        }
+    }
+
+    @RequiresInstallation
+    @Test
+    void replay_of_a_single_player_game_with_a_written_teams_option_keeps_the_rules_of_the_live_game() throws IOException {
+        byte[] mapData = ReplayFile.parse(GameTestResources.readAllBytes(GameTestResources.REPLAY_TERRAN_VS_COMPUTER)).getMapData();
+
+        Assertions.assertNotNull(mapData);
+
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
+            MeleeGameSetup setup = new MeleeGameSetup(mapData, PLAYER_NAME, ScrRaceIds.TERRAN, 0, new int[]{ScrRaceIds.ZERG}, GameSpeed.FASTEST);
+            LiveGame game = new LiveGame(setup, GAME_SEED);
+            ReplayRuntime live = ReplayRuntime.createLiveGame(game.getReplay(), ChkFile.parseTolerant(mapData), gameData,
+                                                              game.getLocalPlayer(),
+                                                              RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT,
+                                                              RunningGameScenario.INSTRUCTION_LIMIT);
+
+            live.start(0);
+
+            Assertions.assertNull(live.getFailure());
+
+            defeatComputer(live);
+
+            for (int frame = 0; frame < DEFEAT_FRAMES; frame++) {
+                game.exchangeTurn(live.getGame().getCurrentFrame());
+
+                Assertions.assertTrue(live.step(GameSpeed.FASTEST_DURATION));
+            }
+
+            ReplayFile saved = ReplayFile.parse(game.writeReplay(live.getGame().getCurrentFrame(), 0));
+            ReplayRuntime playback = new ReplayRuntime(saved, ChkFile.parseTolerant(mapData), gameData,
+                                                       RunningGameScenario.VIEWPORT_WIDTH, RunningGameScenario.VIEWPORT_HEIGHT,
+                                                       RunningGameScenario.INSTRUCTION_LIMIT);
+
+            playback.start(0);
+
+            Assertions.assertNull(playback.getFailure());
+
+            defeatComputer(playback);
+
+            for (int frame = 0; frame < DEFEAT_FRAMES; frame++) {
+                Assertions.assertTrue(playback.step(GameSpeed.FASTEST_DURATION));
+            }
+
+            Assertions.assertFalse(live.getGame().isTeamGame());
+            Assertions.assertFalse(playback.getGame().isTeamGame());
+            Assertions.assertEquals(PlayerTypes.HUMAN, live.getGame().getPlayerTable().requirePlayer(game.getLocalPlayer()).getType());
+            Assertions.assertEquals(readPlayerTypes(live), readPlayerTypes(playback));
+            Assertions.assertEquals(computeSimulationHash(live.getGame()), computeSimulationHash(playback.getGame()));
         }
     }
 

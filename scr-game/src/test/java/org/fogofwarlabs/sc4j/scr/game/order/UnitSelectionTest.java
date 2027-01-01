@@ -420,6 +420,7 @@ final class UnitSelectionTest {
         UnitSelection unplayableCommand = new UnitSelection(pool, false, TEAM_SIZE, PLAYER);
 
         teamCommand.beginCommand(OTHER_PLAYER, PLAYER);
+        teamCommand.setTeamSize(0);
         unpairedCommand.beginCommand(OTHER_PLAYER, NO_COMMAND);
         unplayableCommand.beginCommand(OTHER_PLAYER, PlayerTable.PLAYABLE_PLAYER_SLOTS);
 

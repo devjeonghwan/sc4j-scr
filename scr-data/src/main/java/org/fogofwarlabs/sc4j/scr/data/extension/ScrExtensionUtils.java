@@ -2,11 +2,7 @@ package org.fogofwarlabs.sc4j.scr.data.extension;
 
 import org.jetbrains.annotations.NotNull;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.ServiceLoader;
+import java.util.*;
 
 /**
  * Loads the extensions that the jar of the running mod names for the extension points of the SC:R mod, such as {@link ScrDataExtension}.

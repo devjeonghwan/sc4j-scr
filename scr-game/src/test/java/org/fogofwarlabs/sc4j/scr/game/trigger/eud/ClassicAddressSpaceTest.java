@@ -9,15 +9,17 @@ import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayFile;
-import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayHeaderBuilder;
+import org.fogofwarlabs.sc4j.scr.game.player.LocalPlayerIds;
+import org.fogofwarlabs.sc4j.scr.game.presentation.LocalDisplay;
 import org.fogofwarlabs.sc4j.scr.game.replay.ReplayRuntime;
 import org.fogofwarlabs.sc4j.scr.game.state.Game;
 import org.fogofwarlabs.sc4j.scr.game.state.GameData;
 import org.fogofwarlabs.sc4j.scr.game.test.*;
-import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.ClassicGameInfoRegion;
+import org.fogofwarlabs.sc4j.scr.game.trigger.TriggerModifiers;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.ClassicShadowedHostRegion;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.ClassicStatTextRegion;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.ClassicStorageRegion;
+import org.fogofwarlabs.sc4j.scr.game.trigger.eud.region.DrawnSpriteRows;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.unit.ClassicUnitPointerRegion;
 import org.fogofwarlabs.sc4j.scr.game.trigger.eud.unit.ClassicUnitTableRegion;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
@@ -45,6 +47,10 @@ final class ClassicAddressSpaceTest {
      * The address of the Storm archive list head, which a game without a source file does not serve.
      */
     private static final int STORM_ARCHIVE_HEAD = 0x1505ADF8;
+    /**
+     * The screen size of the local machine.
+     */
+    private static final int SCREEN_SIZE = 0x6CEFF0;
 
     private static final int STAMPS = 0x6BD3D0;
     private static final int ALERT_MARK_WORD_OFFSET = 0x84;
@@ -75,20 +81,6 @@ final class ClassicAddressSpaceTest {
     private static final int OWNER_LIST = 0x82F280;
 
     /**
-     * The game information of the machine that created a network game and of a machine that joined it.
-     */
-    private static final int CREATED_PLAYERS_CURRENT = 1;
-    private static final int JOINED_PLAYERS_CURRENT = 2;
-    private static final int CREATED_GAME_STATE = 1;
-    private static final int JOINED_GAME_STATE = 0;
-    private static final int SLOT_COUNT = 8;
-    private static final int SPEED = 6;
-    private static final @NotNull String NETWORK_GAME_NAME = "Game";
-    private static final @NotNull String CREATOR_NAME = "First";
-    private static final @NotNull String JOINER_NAME = "Second";
-    private static final @NotNull String MAP_NAME = "Map";
-
-    /**
      * Addresses of regions with state of their own: an image entry, zero-initialized storage, the local player, the first active unit and a
      * {@code stat_txt} word.
      */
@@ -102,6 +94,16 @@ final class ClassicAddressSpaceTest {
      */
     private static final int ORDER_TARGET = ClassicUnitTableRegion.BASE + 0x5C;
 
+    /**
+     * A region without a host that reaches over the regions after it, and storage in that reach.
+     */
+    private static final int REACHING_REGION = 0x6D1200;
+    private static final int COVERED_STORAGE = 0x6D1234;
+    /**
+     * The name of the state hash part of the regions that the last trigger accesses hold.
+     */
+    private static final @NotNull String HELD_REGIONS_PART = "held regions";
+
     private static final int LOCAL_PLAYER_ID = 1;
     private static final int OTHER_LOCAL_PLAYER_ID = 2;
     private static final int WRITTEN_VALUE = 0x11223344;
@@ -111,6 +113,16 @@ final class ClassicAddressSpaceTest {
     private static final int OTHER_UNMAPPED_POINTER = 0x5678;
     private static final byte @NotNull [] STAT_TEXT_FILE = {3, 0, 8, 0, 9, 0, 10, 0, 'A', 0, 'B', 0, 'C', 0};
     private static final byte @NotNull [] OTHER_STAT_TEXT_FILE = {3, 0, 8, 0, 9, 0, 10, 0, 'X', 0, 'Y', 0, 'Z', 0};
+
+    /**
+     * Returns the player operand whose extended deaths of unit {@code 0} are the DWORD at an address.
+     *
+     * @param address the aligned classic address
+     * @return the player operand
+     */
+    private static int getDeathsOperand(int address) {
+        return (address - ClassicAddressSpace.DEATH_TABLE_ADDRESS) / Integer.BYTES;
+    }
 
     /**
      * Writes a DWORD and checks that the state hash of the address space changes.
@@ -153,7 +165,7 @@ final class ClassicAddressSpaceTest {
 
         space.add(ClassicStorageRegion.createImageTableRegion());
         space.addAll(ClassicStorageRegion.createEmulatorStorageRegions(MemoryLayout.X64));
-        space.addAll(ClassicShadowedHostRegion.createLocalPlayerRegions(() -> localPlayerId));
+        space.addAll(ClassicShadowedHostRegion.createLocalPlayerRegions(new LocalPlayerIds(localPlayerId, localPlayerId)));
         space.add(new ClassicUnitTableRegion(pool));
         space.add(ClassicUnitPointerRegion.createUnitListRegion(pool));
         space.add(new ClassicStatTextRegion(statText));
@@ -163,20 +175,33 @@ final class ClassicAddressSpaceTest {
 
 
     /**
-     * Creates the address space of one machine of a network game: the regions of {@link #createSnapshotSpace} with the machine's local player, the
-     * game information block of the machine's game header and the console area tables, filled for the machine's console race.
+     * Creates an address space with image storage, a region that reaches over the regions after it and storage in that reach.
+     *
+     * @return the created address space
+     */
+    private static @NotNull ClassicAddressSpace createReachingSpace() {
+        ClassicAddressSpace space = new ClassicAddressSpace();
+
+        space.add(ClassicStorageRegion.createImageTableRegion());
+        space.addAll(ClassicDynamicRegionsUtils.create(null));
+        space.add(new ClassicStorageRegion(COVERED_STORAGE, Integer.BYTES));
+
+        return space;
+    }
+
+    /**
+     * Creates the address space of one machine of a network game: the regions of {@link #createSnapshotSpace} with the machine's local player, and
+     * the console area tables, filled for the machine's console race.
      *
      * @param localPlayerId the player the local player regions serve
      * @param consoleRace   the console race of the local player
-     * @param header        the game header section of the machine
      * @return the created address space
      */
-    private static @NotNull ClassicAddressSpace createMachineSpace(int localPlayerId, int consoleRace, byte @NotNull [] header) {
+    private static @NotNull ClassicAddressSpace createMachineSpace(int localPlayerId, int consoleRace) {
         ClassicAddressSpace space = createSnapshotSpace(STAT_TEXT_FILE, localPlayerId);
 
         space.add(new ClassicStorageRegion(OWNER_POINTER, new byte[Integer.BYTES]));
         space.writeDword(OWNER_POINTER, OWNER_LIST);
-        space.add(new ClassicGameInfoRegion(header));
 
         for (int row = 0; row < CONSOLE_AREA_TABLES.length; row += CONSOLE_AREA_TABLE_ROW_SIZE) {
             int table = CONSOLE_AREA_TABLES[row];
@@ -227,21 +252,6 @@ final class ClassicAddressSpaceTest {
         Assertions.assertEquals(first.getNames(), second.getNames());
 
         return first.findDifferentParts(second);
-    }
-
-    /**
-     * Creates the game header section of one machine of a network game.
-     *
-     * @param playersCurrent the present player count of the machine's game information
-     * @param gameState      the game information byte that tells a created game from a joined one
-     * @param humanName      the local human
-     * @return the header bytes
-     */
-    private static byte @NotNull [] createMachineHeader(int playersCurrent, int gameState, @NotNull String humanName) {
-        return new ReplayHeaderBuilder().setHostName(NETWORK_GAME_NAME)
-                                        .setCounts(playersCurrent, SLOT_COUNT, SPEED, gameState)
-                                        .setNames(humanName, MAP_NAME)
-                                        .build();
     }
 
 
@@ -347,6 +357,28 @@ final class ClassicAddressSpaceTest {
         }
     }
 
+    @RequiresInstallation
+    @Test
+    void drawn_sprite_rows_and_the_screen_size_are_served_without_a_client() throws Exception {
+        try (GameData gameData = GameData.loadFrom(LocalFolder.of(ExternalInput.INSTALLATION.getPath()), TestWorkUtils.getCompute())) {
+            Game game = UnitFinderScenario.start(gameData);
+            ClassicAddressSpace space = ClassicAddressSpace.create(game);
+            long hash = StateHashTestUtils.compute(space::contributeStateHash, StateScope.SHARED);
+
+            Assertions.assertEquals(0, space.readDword(DrawnSpriteRows.ADDRESS));
+            Assertions.assertEquals(LocalDisplay.CLASSIC_HEIGHT << Short.SIZE | LocalDisplay.CLASSIC_WIDTH, space.readDword(SCREEN_SIZE));
+
+            space.writeDword(DrawnSpriteRows.ADDRESS, WRITTEN_VALUE);
+
+            Assertions.assertEquals(WRITTEN_VALUE, space.readDword(DrawnSpriteRows.ADDRESS));
+            Assertions.assertEquals(hash, StateHashTestUtils.compute(space::contributeStateHash, StateScope.SHARED), "The rows follow the machine.");
+
+            game.getInterfaceLink().getDrawnSpriteRows().clear();
+
+            Assertions.assertEquals(0, space.readDword(DrawnSpriteRows.ADDRESS));
+        }
+    }
+
     @Test
     void read_snapshot_should_restore_the_written_storage_and_shadows() throws IOException {
         ClassicAddressSpace source = createSnapshotSpace(STAT_TEXT_FILE);
@@ -406,7 +438,6 @@ final class ClassicAddressSpaceTest {
         assertWriteChangesStateHash(space, IMAGE_ENTRY, OTHER_WRITTEN_VALUE);
         assertWriteChangesStateHash(space, ZERO_STORAGE, WRITTEN_VALUE);
         assertWriteChangesStateHash(space, STAT_TEXT_WORD, WRITTEN_VALUE);
-        assertWriteChangesStateHash(space, LOCAL_PLAYER, WRITTEN_VALUE);
         assertWriteChangesStateHash(space, ACTIVE_HEAD, UNMAPPED_POINTER);
         assertWriteChangesStateHash(space, ORDER_TARGET, UNMAPPED_POINTER);
         assertWriteChangesStateHash(space, ORDER_TARGET, OTHER_UNMAPPED_POINTER);
@@ -465,10 +496,8 @@ final class ClassicAddressSpaceTest {
 
     @Test
     void contribute_state_hash_should_be_equal_for_machines_with_other_local_players() {
-        byte[] createdHeader = createMachineHeader(CREATED_PLAYERS_CURRENT, CREATED_GAME_STATE, CREATOR_NAME);
-        byte[] joinedHeader = createMachineHeader(JOINED_PLAYERS_CURRENT, JOINED_GAME_STATE, JOINER_NAME);
-        ClassicAddressSpace first = createMachineSpace(LOCAL_PLAYER_ID, TERRAN_CONSOLE_RACE, createdHeader);
-        ClassicAddressSpace second = createMachineSpace(OTHER_LOCAL_PLAYER_ID, ZERG_CONSOLE_RACE, joinedHeader);
+        ClassicAddressSpace first = createMachineSpace(LOCAL_PLAYER_ID, TERRAN_CONSOLE_RACE);
+        ClassicAddressSpace second = createMachineSpace(OTHER_LOCAL_PLAYER_ID, ZERG_CONSOLE_RACE);
 
         first.findRegion(LOCAL_PLAYER).writeByte(1, WRITTEN_BYTE);
         second.findRegion(LOCAL_PLAYER).writeByte(1, WRITTEN_BYTE);
@@ -488,10 +517,8 @@ final class ClassicAddressSpaceTest {
 
     @Test
     void contribute_state_hash_parts_should_name_the_shared_region_that_differs() {
-        byte[] createdHeader = createMachineHeader(CREATED_PLAYERS_CURRENT, CREATED_GAME_STATE, CREATOR_NAME);
-        byte[] joinedHeader = createMachineHeader(JOINED_PLAYERS_CURRENT, JOINED_GAME_STATE, JOINER_NAME);
-        ClassicAddressSpace first = createMachineSpace(LOCAL_PLAYER_ID, TERRAN_CONSOLE_RACE, createdHeader);
-        ClassicAddressSpace second = createMachineSpace(OTHER_LOCAL_PLAYER_ID, ZERG_CONSOLE_RACE, joinedHeader);
+        ClassicAddressSpace first = createMachineSpace(LOCAL_PLAYER_ID, TERRAN_CONSOLE_RACE);
+        ClassicAddressSpace second = createMachineSpace(OTHER_LOCAL_PLAYER_ID, ZERG_CONSOLE_RACE);
         StateHashBreakdown breakdown = createBreakdown(first);
 
         Assertions.assertFalse(breakdown.getNames().contains(String.format("region %08X ClassicStorageRegion", CONSOLE_AREAS)),
@@ -506,21 +533,101 @@ final class ClassicAddressSpaceTest {
 
     @Test
     void contribute_state_hash_parts_should_name_the_machine_regions_of_a_full_breakdown() {
-        byte[] createdHeader = createMachineHeader(CREATED_PLAYERS_CURRENT, CREATED_GAME_STATE, CREATOR_NAME);
-        byte[] joinedHeader = createMachineHeader(JOINED_PLAYERS_CURRENT, JOINED_GAME_STATE, JOINER_NAME);
-        ClassicAddressSpace first = createMachineSpace(LOCAL_PLAYER_ID, TERRAN_CONSOLE_RACE, createdHeader);
-        ClassicAddressSpace second = createMachineSpace(OTHER_LOCAL_PLAYER_ID, ZERG_CONSOLE_RACE, joinedHeader);
+        ClassicAddressSpace first = createMachineSpace(LOCAL_PLAYER_ID, TERRAN_CONSOLE_RACE);
+        ClassicAddressSpace second = createMachineSpace(OTHER_LOCAL_PLAYER_ID, ZERG_CONSOLE_RACE);
         StateHashBreakdown breakdown = createBreakdown(first, StateScope.MACHINE);
         int zergTableAddress = CONSOLE_AREA_TABLES[ZERG_CONSOLE_RACE * CONSOLE_AREA_TABLE_ROW_SIZE];
         String terranTable = String.format("machine region %08X ClassicStorageRegion", CONSOLE_AREAS);
         String zergTable = String.format("machine region %08X ClassicStorageRegion", zergTableAddress);
-        String gameInfo = String.format("region %08X ClassicGameInfoRegion", ClassicGameInfoRegion.BASE);
         List<String> different = findDifferentParts(breakdown, createBreakdown(second, StateScope.MACHINE));
 
         Assertions.assertTrue(breakdown.getNames().contains(terranTable), "The regions that follow the machine are named parts.");
         Assertions.assertEquals(createBreakdown(first).getNames(),
                                 breakdown.getNames().stream().filter(name -> !name.startsWith("machine ")).toList(),
                                 "The shared breakdown holds the other parts.");
-        Assertions.assertTrue(different.containsAll(List.of(zergTable, terranTable, gameInfo)), "The machine state of every region is in its part.");
+        Assertions.assertTrue(different.containsAll(List.of(zergTable, terranTable)), "The machine state of every region is in its part.");
+    }
+
+    @Test
+    void a_region_that_reaches_over_others_should_serve_the_next_access_of_the_same_kind() {
+        ClassicAddressSpace space = createReachingSpace();
+        int covered = getDeathsOperand(COVERED_STORAGE);
+        int reaching = getDeathsOperand(REACHING_REGION);
+
+        space.setExtendedDeaths(covered, 0, TriggerModifiers.SET_TO, WRITTEN_VALUE);
+
+        Assertions.assertEquals(WRITTEN_VALUE, space.readExtendedDeaths(covered, 0));
+        Assertions.assertEquals(0, space.readExtendedDeaths(reaching, 0));
+        Assertions.assertEquals(0, space.readExtendedDeaths(covered, 0), "The read stays with the reaching region.");
+
+        space.setExtendedDeaths(covered, 0, TriggerModifiers.SET_TO, OTHER_WRITTEN_VALUE);
+
+        Assertions.assertEquals(0, space.readExtendedDeaths(covered, 0));
+        Assertions.assertEquals(0, space.readExtendedDeaths(getDeathsOperand(IMAGE_ENTRY), 0));
+        Assertions.assertEquals(OTHER_WRITTEN_VALUE, space.readExtendedDeaths(covered, 0), "The write went to the storage.");
+
+        space.setExtendedDeaths(reaching, 0, TriggerModifiers.SET_TO, WRITTEN_VALUE);
+        space.setExtendedDeaths(covered, 0, TriggerModifiers.SET_TO, WRITTEN_VALUE);
+
+        Assertions.assertEquals(OTHER_WRITTEN_VALUE, space.readExtendedDeaths(covered, 0), "The write stays with the reaching region.");
+    }
+
+    @Test
+    void a_masked_modification_should_count_as_the_last_read() {
+        ClassicAddressSpace space = createReachingSpace();
+        int covered = getDeathsOperand(COVERED_STORAGE);
+
+        space.setExtendedDeaths(covered, 0, TriggerModifiers.SET_TO, WRITTEN_VALUE);
+        space.readExtendedDeaths(getDeathsOperand(REACHING_REGION), 0);
+
+        Assertions.assertEquals(0, space.readExtendedDeaths(covered, 0));
+
+        space.setMaskedExtendedDeaths(getDeathsOperand(IMAGE_ENTRY), 0, TriggerModifiers.SET_TO, 1, 1);
+
+        Assertions.assertEquals(WRITTEN_VALUE, space.readExtendedDeaths(covered, 0));
+    }
+
+    @Test
+    void read_snapshot_should_restore_the_regions_of_the_last_accesses() throws IOException {
+        ClassicAddressSpace source = createReachingSpace();
+        ClassicAddressSpace target = createReachingSpace();
+        int covered = getDeathsOperand(COVERED_STORAGE);
+
+        source.setExtendedDeaths(covered, 0, TriggerModifiers.SET_TO, WRITTEN_VALUE);
+
+        long before = StateHashTestUtils.compute(source::contributeStateHash, StateScope.SHARED);
+
+        source.readExtendedDeaths(getDeathsOperand(REACHING_REGION), 0);
+
+        Assertions.assertNotEquals(before, StateHashTestUtils.compute(source::contributeStateHash, StateScope.SHARED));
+
+        SystemSnapshotScenario.copySnapshot(source, target);
+
+        Assertions.assertEquals(StateHashTestUtils.compute(source::contributeStateHash, StateScope.SHARED),
+                                StateHashTestUtils.compute(target::contributeStateHash, StateScope.SHARED));
+        Assertions.assertEquals(0, target.readExtendedDeaths(covered, 0));
+    }
+
+    @Test
+    void contribute_state_hash_parts_should_name_the_regions_of_the_last_accesses() {
+        ClassicAddressSpace space = createReachingSpace();
+
+        Assertions.assertFalse(createBreakdown(space, StateScope.SHARED).getNames().contains(HELD_REGIONS_PART));
+
+        space.readExtendedDeaths(getDeathsOperand(REACHING_REGION), 0);
+
+        Assertions.assertTrue(createBreakdown(space, StateScope.SHARED).getNames().contains(HELD_REGIONS_PART));
+    }
+
+    @Test
+    void an_access_of_the_state_keeps_the_regions_of_the_last_trigger_accesses() {
+        ClassicAddressSpace space = createReachingSpace();
+        int covered = getDeathsOperand(COVERED_STORAGE);
+
+        space.writeStateDword(COVERED_STORAGE, WRITTEN_VALUE);
+        space.readExtendedDeaths(getDeathsOperand(REACHING_REGION), 0);
+
+        Assertions.assertEquals(WRITTEN_VALUE, space.readStateDword(COVERED_STORAGE), "The region that holds the address serves the read.");
+        Assertions.assertEquals(0, space.readExtendedDeaths(covered, 0), "The trigger read stays with the reaching region.");
     }
 }
