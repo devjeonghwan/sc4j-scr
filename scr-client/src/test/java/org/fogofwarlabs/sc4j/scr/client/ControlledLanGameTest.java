@@ -17,6 +17,7 @@ import org.fogofwarlabs.sc4j.scr.client.glue.GlueGameRequest;
 import org.fogofwarlabs.sc4j.scr.client.glue.GlueNavigator;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.CommandInput;
 import org.fogofwarlabs.sc4j.scr.client.ui.input.WorldInterface;
+import org.fogofwarlabs.sc4j.scr.client.ui.menu.OutcomeBox;
 import org.fogofwarlabs.sc4j.scr.core.test.ExternalInput;
 import org.fogofwarlabs.sc4j.scr.core.test.RequiresInstallation;
 import org.fogofwarlabs.sc4j.scr.core.test.TestWorkUtils;
@@ -24,6 +25,7 @@ import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.mpq.MpqArchive;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
+import org.fogofwarlabs.sc4j.scr.game.trigger.ScrTriggerContext;
 import org.fogofwarlabs.sc4j.scr.game.unit.Unit;
 import org.fogofwarlabs.sc4j.scr.game.unit.UnitPool;
 import org.fogofwarlabs.sc4j.scr.net.discovery.LanRecord;
@@ -53,8 +55,8 @@ import java.util.function.BooleanSupplier;
 
 /**
  * Plays LAN games of two headless SC:R clients over an in-memory network, with a control on both clients or on one of them, and verifies the hold
- * before the first tick, the advances, the state hashes, the waiting dialog after a hold, the events of the stage and the leave of a client that
- * closes in the lobby.
+ * before the first tick, the advances, the state hashes, the waiting dialog after a hold, the events of the stage, the outcome boxes and the leave
+ * of a client that closes in the lobby.
  */
 @RequiresInstallation
 final class ControlledLanGameTest {
@@ -548,6 +550,33 @@ final class ControlledLanGameTest {
 
             Assertions.assertEquals(List.of(), machine.events.endReasons, machine.name);
         }
+    }
+
+    @Test
+    void a_game_that_continued_after_its_victory_box_opens_only_the_box_of_a_lost_network(@TempDir @NotNull Path folder) throws Exception {
+        Machine host = this.open(folder, "host", true);
+
+        this.open(folder, "guest", true);
+        this.startGame(folder);
+        this.advanceTo(FIRST_TICKS);
+
+        Main client = host.scenario.getMain();
+        OutcomeDialogs outcomes = client.games.requireOutcomes();
+
+        client.presentOutcome(ScrTriggerContext.OUTCOME_VICTORY_SCREEN);
+
+        Assertions.assertTrue(outcomes.isOpen());
+        Assertions.assertTrue(outcomes.press(OutcomeBox.SECOND_BUTTON));
+        Assertions.assertFalse(outcomes.isOpen());
+
+        client.presentOutcome(ScrTriggerContext.OUTCOME_VICTORY_SCREEN);
+
+        Assertions.assertFalse(outcomes.isOpen(), "the player already chose to continue");
+
+        outcomes.openDisconnected();
+
+        Assertions.assertTrue(outcomes.isOpen());
+        Assertions.assertSame(outcomes, client.games.requireOutcomes(), "no box ended the game");
     }
 
     /**

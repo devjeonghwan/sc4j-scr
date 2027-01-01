@@ -1733,8 +1733,8 @@ final class GameClientState implements ClientState {
                     return true;
                 }
 
-                if (this.main.endPhase == Main.END_BOX) {
-                    this.main.pressOutcomeBox(control);
+                if (this.games.isOutcomeOpen()) {
+                    this.games.requireOutcomes().press(control);
 
                     return true;
                 }

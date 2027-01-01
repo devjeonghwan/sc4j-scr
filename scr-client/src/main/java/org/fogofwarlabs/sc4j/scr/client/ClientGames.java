@@ -106,6 +106,29 @@ final class ClientGames {
     }
 
     /**
+     * @return the outcome boxes of the loaded game
+     * @throws IllegalStateException if no game is loaded
+     */
+    @NotNull OutcomeDialogs requireOutcomes() {
+        LoadedGame current = this.game;
+
+        if (current == null) {
+            throw Exceptions.newIllegalStateException("No session runs.");
+        }
+
+        return current.getOutcomes();
+    }
+
+    /**
+     * @return {@code true} if an outcome box of the loaded game is open, {@code false} otherwise
+     */
+    boolean isOutcomeOpen() {
+        LoadedGame current = this.game;
+
+        return current != null && current.getOutcomes().isOpen();
+    }
+
+    /**
      * @return {@code true} if the loaded game is a live game, {@code false} otherwise
      */
     boolean isLiveSession() {

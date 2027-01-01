@@ -62,7 +62,6 @@ import org.fogofwarlabs.sc4j.scr.client.glue.lobby.CreateGameScreen;
 import org.fogofwarlabs.sc4j.scr.client.glue.popup.GlueLoadPopup;
 import org.fogofwarlabs.sc4j.scr.client.glue.popup.GlueSavePopup;
 import org.fogofwarlabs.sc4j.scr.client.glue.score.GlueResume;
-import org.fogofwarlabs.sc4j.scr.client.glue.score.ScoreScreen;
 import org.fogofwarlabs.sc4j.scr.client.ui.PluginPictures;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.CommandCard;
 import org.fogofwarlabs.sc4j.scr.client.ui.command.InterfaceSelection;
@@ -73,14 +72,11 @@ import org.fogofwarlabs.sc4j.scr.client.ui.menu.*;
 import org.fogofwarlabs.sc4j.scr.client.ui.observer.ApmAlert;
 import org.fogofwarlabs.sc4j.scr.client.ui.observer.ApmTracker;
 import org.fogofwarlabs.sc4j.scr.client.ui.overlay.StatusOverlay;
-import org.fogofwarlabs.sc4j.scr.client.ui.text.ForceNamesUtils;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.GluText;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.ShownTextUtils;
 import org.fogofwarlabs.sc4j.scr.client.ui.text.StatText;
 import org.fogofwarlabs.sc4j.scr.client.world.*;
 import org.fogofwarlabs.sc4j.scr.content.ScrRaceIds;
-import org.fogofwarlabs.sc4j.scr.core.FileNameUtils;
-import org.fogofwarlabs.sc4j.scr.core.GameSettings;
 import org.fogofwarlabs.sc4j.scr.data.color.ColorTables;
 import org.fogofwarlabs.sc4j.scr.data.color.SharedColor;
 import org.fogofwarlabs.sc4j.scr.data.format.casc.AssetResolver;
@@ -89,20 +85,16 @@ import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkUnit;
 import org.fogofwarlabs.sc4j.scr.data.format.mpq.MpqArchive;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayHeader;
-import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplaySettings;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
-import org.fogofwarlabs.sc4j.scr.data.format.text.LegacyTextUtils;
 import org.fogofwarlabs.sc4j.scr.data.resource.dialog.ScrDialogControlUtils;
 import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.data.type.button.ButtonSetTable;
 import org.fogofwarlabs.sc4j.scr.game.extension.*;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
-import org.fogofwarlabs.sc4j.scr.game.map.MapStringSection;
 import org.fogofwarlabs.sc4j.scr.game.player.Player;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTable;
 import org.fogofwarlabs.sc4j.scr.game.player.PlayerTypes;
 import org.fogofwarlabs.sc4j.scr.game.presentation.*;
-import org.fogofwarlabs.sc4j.scr.game.replay.ReplayCommandIssuer;
 import org.fogofwarlabs.sc4j.scr.game.replay.ScrReplayFormat;
 import org.fogofwarlabs.sc4j.scr.game.session.*;
 import org.fogofwarlabs.sc4j.scr.game.session.setup.GameTemplate;
@@ -133,7 +125,9 @@ import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.HexFormat;
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.BooleanSupplier;
 import java.util.function.IntBinaryOperator;
@@ -158,20 +152,6 @@ public final class Main implements PresentationSink {
      * The native key state of a released key.
      */
     private static final byte KEY_UP = 0;
-    /**
-     * The Terran race byte of {@link MeleeGameSetup}.
-     */
-    private static final int TERRAN_RACE = 1;
-
-    /**
-     * The score screen's local player after a replay without a human record.
-     */
-    private static final int REPLAY_VIEWER_SCORE_PLAYER = -1;
-    /**
-     * The complete unsigned-byte ID space of replay players.
-     */
-    private static final int REPLAY_PLAYER_ID_COUNT = 256;
-
     /**
      * The unsupported-region failure message key.
      */
@@ -232,24 +212,6 @@ public final class Main implements PresentationSink {
      * Opaque black in the renderer packed RGBA layout.
      */
     private static final int PILLARBOX_COLOR = 0x000000FF;
-
-    private static final int END_NONE = 0;
-    static final int END_BOX = 1;
-
-    /**
-     * The auto-close timer ID used by a defeat box.
-     */
-    private static final int OUTCOME_CLOSE_TIMER = 0;
-    /**
-     * Whether a network game the local player left ({@link GameEnd#LEFT_NETWORK}) shows the victory box instead of the defeat box; either
-     * shows the disconnected text, and its default button goes on to the score screen.
-     */
-    private static final boolean DISCONNECTED_BOX_VICTORY = false;
-
-    /**
-     * The maximum byte length retained for the next scenario name.
-     */
-    private static final int NEXT_SCENARIO_LENGTH = 31;
 
     /**
      * The longest elapsed time in milliseconds one pass measures from the scene time; a longer pause between passes counts as this.
@@ -632,10 +594,6 @@ public final class Main implements PresentationSink {
      * The game the running session was started for by the glue, or {@code null} for a launch option game.
      */
     private @Nullable GlueGameRequest sessionGlueRequest;
-    /**
-     * Whether the running glue game uses the original unit limits (the extended unit limits option is off), which disable Save Replay.
-     */
-    private boolean sessionClassicLimits;
 
     /**
      * The writer of the live games' replays: at the end, from the thread of the tick watch, under a chosen name.
@@ -656,14 +614,6 @@ public final class Main implements PresentationSink {
      * The network actions of the local player of a live network game, which its game's interface link offers to the plugins.
      */
     private final @NotNull ScrNetworkRequester networkRequester;
-
-    int endPhase;
-    private boolean outcomeVictory;
-    private @Nullable OutcomeBox outcomeBox;
-    /**
-     * Whether Continue Playing closed the outcome box for the rest of this game.
-     */
-    private boolean outcomeDone;
 
     /**
      * The supplied local-interface mouse-button word.
@@ -768,6 +718,7 @@ public final class Main implements PresentationSink {
 
     private final @NotNull TriggerSounds triggerSounds;
     private final @NotNull ClientSound sound;
+    private final @NotNull ScoreScreens scoreScreens;
 
     /**
      * The native key states of the virtual keys, which the recorder of the client-wide input writes ({@link #recordInput}).
@@ -921,8 +872,7 @@ public final class Main implements PresentationSink {
 
         this.glueRequest = null;
 
-        this.sessionGlueRequest   = null;
-        this.sessionClassicLimits = false;
+        this.sessionGlueRequest = null;
 
         this.replayWriter  = new LiveReplayWriter(options);
         this.stallListener = new StallListener();
@@ -931,11 +881,6 @@ public final class Main implements PresentationSink {
 
         this.networkWaitDialog = null;
         this.networkRequester  = new GameNetworkRequester(this::applyNetworkMenuResult, this::dropWaitingPlayers);
-
-        this.endPhase       = 0;
-        this.outcomeVictory = false;
-        this.outcomeBox     = null;
-        this.outcomeDone    = false;
 
         this.mouseButtonsWord = 0;
         this.suppliedMouseX   = 0;
@@ -992,6 +937,8 @@ public final class Main implements PresentationSink {
 
         this.triggerSounds = new TriggerSounds(options, this.games);
         this.sound         = new ClientSound(sceneClient, options, this.games, this.contexts, this.triggerSounds);
+        this.scoreScreens  = new ScoreScreens(options, this.games, this.triggerSounds, this.replayWriter, () -> this.sessionGlueRequest,
+                                              this::returnToGlue);
 
         this.keyStates = new byte[LocalKeyStates.SIZE];
 
@@ -1185,7 +1132,7 @@ public final class Main implements PresentationSink {
      * @return {@code true} if the game menu or outcome phase holds a game popup open, {@code false} otherwise
      */
     boolean isGamePopupOpen() {
-        return this.gameMenu != null && this.gameMenu.isOpen() || this.endPhase != END_NONE;
+        return this.gameMenu != null && this.gameMenu.isOpen() || this.games.isOutcomeOpen();
     }
 
     /**
@@ -1397,109 +1344,15 @@ public final class Main implements PresentationSink {
             return null;
         }
 
-        if (this.endPhase == END_BOX) {
-            return this.outcomeBox == null ? null : this.outcomeBox.getDialog();
+        OutcomeDialogs outcomes = this.games.requireOutcomes();
+
+        if (outcomes.isOpen()) {
+            return outcomes.findDialog();
         }
 
         GameMenu menu = this.gameMenu;
 
         return menu == null ? null : menu.getDialog();
-    }
-
-    /**
-     * Decodes the bounded next-scenario map string, or returns {@code null} when none is present.
-     *
-     * @return the next-scenario name, or {@code null} when none is present
-     */
-    private @Nullable String getNextScenario() {
-        ScrTriggerContext context = this.games.requireSession().getView().getTriggerContext();
-        MapStringSection strings = this.games.requireSession().getPresentation().getInterfaceLink().getMessageLines().getMapStringSection();
-
-        if (context == null || strings == null || context.getNextScenarioString() == 0) {
-            return null;
-        }
-
-        byte[] name = strings.getStringBytes(context.getNextScenarioString());
-
-        if (name == null) {
-            return null;
-        }
-
-        return LegacyTextUtils.decode(name, 0, Math.min(name.length, NEXT_SCENARIO_LENGTH));
-    }
-
-    /**
-     * Resolves the four score-row force names when the current settings and interface permit them.
-     *
-     * @return the four force names, or {@code null} when the settings or the interface do not permit them
-     */
-    private @NotNull String @Nullable [] getScoreForceNames() {
-        ConsoleView console = this.games.findConsoleView();
-        ClientSession current = this.games.requireSession();
-        GameSettings settings = current.getView().getGameSettings();
-        boolean teamGame = settings instanceof ReplaySettings replay && replay.getTeamsEnabled() != 0;
-
-        if (settings == null || console == null ||
-            !teamGame && (settings.getVictoryCondition() != 0 || settings.getCreateInitialUnits() != 0 || settings.getTournamentMode() != 0)) {
-            return null;
-        }
-
-        String[] forces = new String[PlayerTable.FORCE_COUNT];
-
-        for (int force = 0; force < forces.length; force++) {
-            forces[force] = ForceNamesUtils.resolveForceName(console::getNetworkText, teamGame, current.getForceName(force), force + 1);
-        }
-
-        return forces;
-    }
-
-    /**
-     * Collects the scenario's force names, which the score screen shows as map texts.
-     *
-     * @return the scenario's nonempty force names
-     */
-    private @NotNull Set<@NotNull String> getMapForceNames() {
-        Set<String> names = new HashSet<>();
-
-        for (int force = 0; force < PlayerTable.FORCE_COUNT; force++) {
-            String name = this.games.requireSession().getForceName(force);
-
-            if (name != null && !name.isEmpty()) {
-                names.add(name);
-            }
-        }
-
-        return names;
-    }
-
-    /**
-     * @return {@code true} if the replay trigger-local player has the victory state, {@code false} otherwise
-     */
-    private boolean isReplayLocalPlayerVictorious() {
-        int local = this.games.requireSession().getTriggerLocalPlayer();
-
-        if (local < 0 || local >= PlayerTable.PLAYABLE_PLAYER_SLOTS) {
-            return false;
-        }
-
-        Player record = this.games.requireSession().getView().getPlayerTable().getPlayer(local);
-
-        return record != null && record.getVictoryState() == TriggerPlayerResults.VICTORY;
-    }
-
-    /**
-     * Returns the live local player or the replay trigger-local player, using the viewer sentinel when absent.
-     *
-     * @return the score screen's local player, or {@link #REPLAY_VIEWER_SCORE_PLAYER} when absent
-     */
-    private int getScoreLocalPlayer() {
-        if (this.games.requireSession().isLive()) {
-            return this.games.requireSession().getLocalPlayer();
-        }
-
-        int local = this.games.requireSession().getTriggerLocalPlayer();
-
-        return local >= 0 && local < PlayerTable.PLAYABLE_PLAYER_SLOTS ? local : REPLAY_VIEWER_SCORE_PLAYER;
     }
 
     /**
@@ -2610,7 +2463,7 @@ public final class Main implements PresentationSink {
         if (this.games.requireSession().getEnd() == GameEnd.LEFT_NETWORK) {
             // The local player is no longer in the network session (the waiting dialog's drop left it): the game runs no further frame, and
             // the disconnected box leads to the score screen.
-            this.openDisconnectedBox();
+            this.games.requireOutcomes().openDisconnected();
             this.playback.resetClock();
 
             return;
@@ -2846,7 +2699,7 @@ public final class Main implements PresentationSink {
             }
 
             if (!current.isLive() && current.isFinished()) {
-                this.openReplayFinishedBox();
+                this.games.requireOutcomes().openReplayFinished();
             }
 
             if (current.isLive() && current.getLiveOutcome() == 0 && !current.isEnded()) {
@@ -2906,36 +2759,6 @@ public final class Main implements PresentationSink {
         };
 
         this.playback.runPausedLoops(elapsedMilliseconds, current.getFrameDuration(), elapsed -> current.updatePausedReplay(elapsed, tickGate));
-    }
-
-    /**
-     * Opens the victory box of a finished replay ({@link OutcomeBox#openReplayFinished}) once: its Exit Replay ends the replay with code {@code 7}
-     * and the score screen follows, as Exit Replay of the game menu does.
-     */
-    private void openReplayFinishedBox() {
-        ConsoleView console = this.games.findConsoleView();
-
-        if (this.endPhase != END_NONE || this.outcomeDone || console == null || console.getGluText() == null) {
-            return;
-        }
-
-        GluText glue = console.getGluText();
-
-        try {
-            this.outcomeBox = OutcomeBox.openReplayFinished(this.games.requireSession().getResources(), glue::get);
-        } catch (IOException exception) {
-            this.warnings.show("Outcome box: " + exception.getMessage());
-
-            return;
-        }
-
-        this.outcomeVictory = true;
-        this.endPhase       = END_BOX;
-        this.triggerSounds.stop();
-
-        if (this.gameMenu != null) {
-            this.gameMenu.close();
-        }
     }
 
     /**
@@ -3117,6 +2940,7 @@ public final class Main implements PresentationSink {
                              ", mirrored " + this.options.isMirrorUnit());
             }
 
+            LoadedGame previousGame = this.games.findGame();
             ClientSession previousSession = this.games.findSession();
             WorldRenderer previousRenderer = this.graphics.requireRenderer();
 
@@ -3130,8 +2954,15 @@ public final class Main implements PresentationSink {
             GamePresenter presenter = new GamePresenter(loadedSession, loadedRenderer, this.sceneClient, this.options, this.games, viewport,
                                                         this.cameraDriver, this.triggerSounds, this::moveMouseToSurface);
 
+            OutcomeDialogs outcomes = new OutcomeDialogs(loadedSession, this.sceneClient, this.games, this.contexts, this.triggerSounds,
+                                                         this.warnings, this.scoreScreens, this::closeGameMenu);
+
+            if (previousGame != null) {
+                previousGame.getOutcomes().close();
+            }
+
             // The loaded session and renderer are installed before the previous ones close.
-            this.games.setGame(new LoadedGame(loadedSession, presenter));
+            this.games.setGame(new LoadedGame(loadedSession, presenter, outcomes));
             this.graphics.setRenderer(loadedRenderer);
 
             loadedSession.setPresentationSink(this);
@@ -3262,7 +3093,7 @@ public final class Main implements PresentationSink {
     private @NotNull ClientSession startGlueGame(@NotNull GlueGameRequest request) throws IOException {
         LocalFile map = request.getPath();
 
-        this.sessionClassicLimits = false;
+        this.scoreScreens.setClassicLimits(false);
 
         switch (request.getKind()) {
             case MELEE, USE_MAP_SETTINGS -> {
@@ -3291,7 +3122,7 @@ public final class Main implements PresentationSink {
                 }
 
                 setup.setClassicLimits(!this.options.isExtendedUnitLimits());
-                this.sessionClassicLimits = setup.isClassicLimits();
+                this.scoreScreens.setClassicLimits(setup.isClassicLimits());
 
                 return ClientSession.startMelee(this.contexts.require().getWork(),
                                                 this.options.requireGameDirectory(), this.contexts.require().getInstallation(),
@@ -3956,7 +3787,7 @@ public final class Main implements PresentationSink {
                 this.warnings.show("Game menu: " + exception.getMessage());
             }
 
-            this.endPhase = END_NONE;
+            this.games.requireOutcomes().close();
             this.gameTips = null;
             this.openStartupTips();
         } else {
@@ -3967,7 +3798,7 @@ public final class Main implements PresentationSink {
                 this.warnings.show("Game menu: " + exception.getMessage());
             }
 
-            this.endPhase = END_NONE;
+            this.games.requireOutcomes().close();
         }
     }
 
@@ -4358,7 +4189,7 @@ public final class Main implements PresentationSink {
         }
 
         if (this.liveApmTracker == null || this.liveApmSession != this.games.findSession()) {
-            this.liveApmTracker = new ApmTracker(live.getHistory(), this.createCommandIssuerSlots());
+            this.liveApmTracker = new ApmTracker(live.getHistory(), ScoreScreens.createCommandIssuerSlots(this.games.requireSession()));
             this.liveApmSession = this.games.findSession();
             this.apmAlert       = new ApmAlert();
             this.apmAlertFrame  = -1;
@@ -4405,7 +4236,7 @@ public final class Main implements PresentationSink {
         ReplayHeader header = this.games.requireSession().getReplay().getHeader();
 
         if (this.apmTracker == null || this.apmSession != this.games.findSession()) {
-            this.apmTracker = new ApmTracker(this.games.requireSession().getReplay().getCommands(), this.createCommandIssuerSlots());
+            this.apmTracker = new ApmTracker(this.games.requireSession().getReplay().getCommands(), ScoreScreens.createCommandIssuerSlots(this.games.requireSession()));
             this.apmSession = this.games.findSession();
         }
 
@@ -4718,15 +4549,8 @@ public final class Main implements PresentationSink {
             return false;
         }
 
-        if (this.endPhase == END_BOX) {
-            // The box's procedure takes -3 (Esc) and -2 (Enter, the OK button) (ScrDialog.escape / enter chain).
-            OutcomeBox box = this.outcomeBox;
-
-            if (box != null && key == Key.ESCAPE) {
-                box.getDialog().escape(this::pressOutcomeBox);
-            } else if (box != null && (key == Key.ENTER || key == Key.KEYPAD_ENTER)) {
-                box.getDialog().enter(this::pressOutcomeBox);
-            }
+        if (this.games.isOutcomeOpen()) {
+            this.games.requireOutcomes().pressKey(key);
 
             return true;
         }
@@ -4773,7 +4597,7 @@ public final class Main implements PresentationSink {
         ConsoleView console = this.games.findConsoleView();
         GameMenu menu = this.gameMenu;
 
-        if (!this.games.isLoaded() || menu == null || !menu.isOpen() || this.endPhase == END_BOX ||
+        if (!this.games.isLoaded() || menu == null || !menu.isOpen() || this.games.isOutcomeOpen() ||
             console == null || !Character.isBmpCodePoint(codePoint)) {
             return false;
         }
@@ -4788,12 +4612,8 @@ public final class Main implements PresentationSink {
     void applyMenuResult(GameMenu.@NotNull Result result) {
         switch (result) {
             case QUIT_MISSION -> {
-                if (this.games.isLoaded() && !this.games.requireSession().isLive()) {
-                    this.outcomeVictory = this.isReplayLocalPlayerVictorious();
-                }
-
                 if (this.games.isLoaded() && (this.games.requireSession().isNetworkGame() || !this.games.requireSession().isLive())) {
-                    this.showScoreScreen();
+                    this.games.requireOutcomes().quitToScore();
                 } else {
                     this.endWithoutScore();
                 }
@@ -5124,7 +4944,7 @@ public final class Main implements PresentationSink {
         ChatHistory history = this.games.findChatHistory();
 
         if (current == null || !current.isLive() || !current.isNetworkGame() || menu == null || console == null || history == null ||
-            this.endPhase != END_NONE) {
+            this.games.isOutcomeOpen()) {
             return;
         }
 
@@ -5195,7 +5015,7 @@ public final class Main implements PresentationSink {
     void openGameMenuPage(GameMenu.@NotNull Page page) {
         GameMenu menu = this.gameMenu;
 
-        if (!this.games.isLoaded() || menu == null || this.endPhase != END_NONE) {
+        if (!this.games.isLoaded() || menu == null || this.games.isOutcomeOpen()) {
             return;
         }
 
@@ -5212,7 +5032,7 @@ public final class Main implements PresentationSink {
         ClientSession game = this.games.findSession();
         LocalFolder directory = game == null ? null : game.getSaveDirectory();
 
-        if (game == null || directory == null || this.endPhase != END_NONE || !game.canOpenSaveDialog(this.sceneClient.getTime())) {
+        if (game == null || directory == null || this.games.isOutcomeOpen() || !game.canOpenSaveDialog(this.sceneClient.getTime())) {
             return;
         }
 
@@ -5277,7 +5097,7 @@ public final class Main implements PresentationSink {
         ClientSession game = this.games.findSession();
         LocalFolder directory = game == null ? null : game.getSaveDirectory();
 
-        if (game == null || directory == null || this.endPhase != END_NONE || !game.canOpenLoadDialog()) {
+        if (game == null || directory == null || this.games.isOutcomeOpen() || !game.canOpenLoadDialog()) {
             return;
         }
 
@@ -5421,7 +5241,7 @@ public final class Main implements PresentationSink {
      * @param reopen whether the game page is requested
      */
     private void returnToGameMenu(boolean reopen) {
-        if (reopen && this.games.isLoaded() && this.gameMenu != null && this.endPhase == END_NONE) {
+        if (reopen && this.games.isLoaded() && this.gameMenu != null && !this.games.isOutcomeOpen()) {
             this.gameMenu.openPage(GameMenu.Page.GAME);
         }
     }
@@ -5430,7 +5250,7 @@ public final class Main implements PresentationSink {
      * Closes the game menu and opens the glue options popup over the running game.
      */
     void openOptionsOverGame() {
-        if (!this.games.isLoaded() || this.endPhase != END_NONE) {
+        if (!this.games.isLoaded() || this.games.isOutcomeOpen()) {
             return;
         }
 
@@ -5566,7 +5386,7 @@ public final class Main implements PresentationSink {
     /**
      * Presents the outcome screen of the local player, once the tick that made it due is confirmed.
      * <p>
-     * The live game retains the first outcome ({@link LiveGame#retainOutcome}), whose box opens once ({@link #updateOutcome()}).
+     * The live game retains the first outcome ({@link LiveGame#retainOutcome}), whose box opens once ({@link OutcomeDialogs#openOutcome}).
      *
      * @param outcome the outcome screen ({@link ScrTriggerContext#OUTCOME_DEFEAT_SCREEN} or {@link ScrTriggerContext#OUTCOME_VICTORY_SCREEN})
      */
@@ -5581,125 +5401,16 @@ public final class Main implements PresentationSink {
         live.retainOutcome(outcome);
 
         this.requireClientStage().end(ScrSimulationEndUtils.createOutcome(this.games.requireSession(), outcome));
-        this.updateOutcome();
+        this.games.requireOutcomes().openOutcome();
     }
 
     /**
-     * Opens a known live outcome once and arms the defeat-box close timer when needed.
+     * Closes the pages of the game menu, if there is one.
      */
-    private void updateOutcome() {
-        ClientSession current = this.games.findSession();
-
-        if (current == null || !current.isLive() || this.endPhase != END_NONE || this.outcomeDone || current.getLiveOutcome() == 0) {
-            return;
-        }
-
-        int outcome = current.getLiveOutcome();
-        boolean draw = outcome == TriggerPlayerResults.DRAW;
-
-        this.openOutcomeBox(current, outcome == TriggerPlayerResults.VICTORY || draw, draw, false);
-    }
-
-    /**
-     * Opens the outcome box of a network game the local player left ({@link GameEnd#LEFT_NETWORK}) once, with the disconnected text, unless an
-     * outcome box is open already.
-     */
-    private void openDisconnectedBox() {
-        ClientSession current = this.games.findSession();
-
-        if (current == null || !current.isLive() || this.endPhase != END_NONE) {
-            return;
-        }
-
-        LOGGER.info("LIVE LEFT NETWORK: " + current.getLocalDeparture());
-        this.openOutcomeBox(current, DISCONNECTED_BOX_VICTORY, false, true);
-    }
-
-    /**
-     * Opens the victory or defeat box of a live game and arms the defeat-box close timer.
-     *
-     * @param current      the live session
-     * @param victory      whether to open the victory box instead of the defeat box
-     * @param draw         whether the local result is a draw
-     * @param disconnected whether the game ended because the local player is no longer in the network session
-     */
-    private void openOutcomeBox(@NotNull ClientSession current, boolean victory, boolean draw, boolean disconnected) {
-        ConsoleView console = this.games.findConsoleView();
-
-        this.outcomeVictory = victory;
-
-        try {
-            this.outcomeBox = OutcomeBox.open(current.getResources(),
-                                              victory, draw,
-                                              current.isNetworkGame(), disconnected,
-                                              console == null ? key -> "" : console::getControlString);
-        } catch (IOException exception) {
-            this.warnings.show("Outcome box: " + exception.getMessage());
-            this.outcomeBox = null;
-        }
-
-        this.endPhase = END_BOX;
-
-        if (!this.outcomeVictory && this.outcomeBox != null) {
-            OutcomeBox box = this.outcomeBox;
-            ClientContext client = this.contexts.find();
-
-            if (client != null) {
-                client.getTimers().arm(box, OUTCOME_CLOSE_TIMER, OutcomeBox.DEFEAT_CLOSE_MILLISECONDS, (int) this.sceneClient.getTime(), now -> {
-                    client.getTimers().killAll(box);
-
-                    if (this.endPhase == END_BOX && this.outcomeBox == box) {
-                        this.showScoreScreen();
-                    }
-                });
-            }
-        }
-
-        this.triggerSounds.stop();
-
+    private void closeGameMenu() {
         if (this.gameMenu != null) {
             this.gameMenu.close();
         }
-    }
-
-    /**
-     * Runs a released control of the victory or defeat box ({@link OutcomeBox#press}).
-     *
-     * @param control the released control
-     * @return {@code true} if the box took the control, {@code false} otherwise
-     */
-    boolean pressOutcomeBox(int control) {
-        ClientContext client = this.contexts.find();
-        ConsoleView console = this.games.findConsoleView();
-        OutcomeBox box = this.outcomeBox;
-
-        if (box == null || this.endPhase != END_BOX) {
-            return false;
-        }
-
-        switch (box.press(control)) {
-            case END_GAME -> this.showScoreScreen();
-            case CONTINUE_PLAYING -> {
-                if (console != null && this.games.isLoaded()) {
-                    this.games.requireSession().getPresentation().getInterfaceLink().getMessageLines().writeGameMessage(
-                            console.getNetworkText(OutcomeBox.CONTINUE_WARNING).getBytes(StandardCharsets.UTF_8), 0
-                    );
-                }
-
-                if (client != null) {
-                    client.getTimers().killAll(box);
-                }
-
-                this.outcomeBox  = null;
-                this.outcomeDone = true;
-                this.endPhase    = END_NONE;
-            }
-            default -> {
-                return false;
-            }
-        }
-
-        return true;
     }
 
     /**
@@ -5759,151 +5470,6 @@ public final class Main implements PresentationSink {
     }
 
     /**
-     * Collects score data, saves the replay and closes the session before returning to the glue score flow.
-     */
-    void showScoreScreen() {
-        if (!this.games.isLoaded()) {
-            return;
-        }
-
-        String[] names = new String[PlayerTable.PLAYABLE_PLAYER_SLOTS];
-        List<ReplayHeader.ReplayPlayer> headerPlayers = this.games.requireSession().getReplay().getHeader().getPlayers();
-
-        for (int index = 0; index < headerPlayers.size() && index < PlayerTable.PLAYABLE_PLAYER_SLOTS; index++) {
-            names[index] = this.games.requireSession().getReplay().getPlayerNames().get(index);
-        }
-
-        GluText glueText = this.games.findConsoleView() == null ? null : this.games.requireConsoleView().getGluText();
-        int lastFrame = (int) Math.max(0, this.games.requireSession().getLastCompletedFrame());
-        long seconds = Integer.toUnsignedLong(TimerTextUtils.calculateElapsedSeconds(lastFrame, GameSpeed.FASTEST_DURATION));
-
-        boolean victory = this.outcomeVictory;
-        boolean multiplayer = this.games.requireSession().isNetworkGame();
-
-        String computerName = multiplayer && this.games.findConsoleView() != null ? this.games.requireConsoleView().getNetworkText("strCOMPUTER")
-                                                                      : glueText == null ? "Computer" : glueText.get("slotCOMPUTER");
-        String[] scoreNames = names.clone();
-
-        if (!multiplayer) {
-            for (int slot = 0; slot < scoreNames.length; slot++) {
-                Player record = this.games.requireSession().getView().getPlayerTable().getPlayer(slot);
-
-                if (record != null && (record.getType() == PlayerTypes.COMPUTER || record.getType() == PlayerTypes.COMPUTER_LEFT)) {
-                    scoreNames[slot] = computerName;
-                }
-            }
-        }
-
-        ScoreScreen score = new ScoreScreen(this.games.requireSession().getView(),
-                                            scoreNames,
-                                            computerName,
-                                            multiplayer,
-                                            this.getScoreForceNames(),
-                                            this.getScoreLocalPlayer(),
-                                            victory,
-                                            this.games.findConsoleModel() == null ? TERRAN_RACE : this.games.requireConsoleModel().getRace(),
-                                            seconds);
-
-        score.setActionsPerMinute(this.computeScoreActionsPerMinute(seconds * MILLISECONDS_PER_SECOND));
-        score.setMapForceNames(this.getMapForceNames());
-
-        boolean replayRecorded = !this.games.requireSession().isLive() || this.games.requireSession().isReplayRecorded();
-
-        score.setReplaySavingAllowed(!this.replayWriter.isCampaignGame() && !this.sessionClassicLimits && replayRecorded);
-        this.sessionClassicLimits = false;
-        this.triggerSounds.stop();
-        this.replayWriter.saveAtEnd(this.games.findSession());
-
-        // A live game whose replay is not recorded has no replay to watch or copy.
-        LocalFile written = !replayRecorded ? null
-                                            : this.games.requireSession().isLive() ? this.replayWriter.getLastWritten()
-                                                                                   : this.games.requireSession().getReplayPath();
-
-        if (multiplayer && !this.replayWriter.isCampaignGame() && written != null && written.exists()) {
-            score.setWatchedReplay(written);
-        }
-
-        this.returnToGlue(GlueResume.createAfterGame(this.sessionGlueRequest, victory)
-                                    .withScore(score, new GlueResume.ReplaySaver() {
-                                        /**
-                                         * Returns the folder the dialog lists and writes into.
-                                         * <p>
-                                         * A replay saver returns the replay folder the Save Replay dialog lists and writes into.
-                                         *
-                                         * @return the folder the dialog lists and writes into
-                                         */
-                                        @Override
-                                        public @NotNull LocalFolder getDirectory() {
-                                            return Main.this.replayWriter.getReplayDirectory();
-                                        }
-
-                                        /**
-                                         * Saves under a name: writes the replay into {@link #getDirectory()}, or sends the Save Game command whose
-                                         * execution writes the game.
-                                         * <p>
-                                         * A replay saver writes the game's replay into {@link #getDirectory()}.
-                                         *
-                                         * @param name the name the dialog read from its name box: the bytes cut to a saved game name buffer, without trailing spaces and without terminator
-                                         * @return {@code true} if the save was written or sent, {@code false} otherwise
-                                         */
-                                        @Override
-                                        public boolean save(byte @NotNull [] name) {
-                                            String fileName = FileNameUtils.readFileName(name);
-
-                                            if (fileName == null || written == null) {
-                                                return false;
-                                            }
-
-                                            LocalFile target;
-
-                                            try {
-                                                target = this.getDirectory().getFile(fileName + this.getExtension());
-                                                written.copyTo(target);
-                                            } catch (IOException | IllegalArgumentException exception) {
-                                                LOGGER.warning("LIVE REPLAY SAVE FAILED: " + exception.getMessage());
-
-                                                return false;
-                                            }
-
-                                            LOGGER.info("LIVE REPLAY SAVED: " + target);
-
-                                            return true;
-                                        }
-                                    })
-                                    .withNextScenario(multiplayer ? null : this.getNextScenario(),
-                                                      this.options.getInstallLayout().getFiles()));
-    }
-
-    /**
-     * Returns the APM of each slot for the score screen from the recorded commands of the live game.
-     *
-     * @param elapsedMilliseconds the game time
-     * @return the APM of each slot
-     */
-    private int @NotNull [] computeScoreActionsPerMinute(long elapsedMilliseconds) {
-        return ScoreScreen.computeActionsPerMinute(this.games.requireSession().getReplay().getCommands(), this.createCommandIssuerSlots(),
-                                                   elapsedMilliseconds);
-    }
-
-    /**
-     * Creates the slot of every command issuer byte of the session's game: the record index its commands act in
-     * ({@link ReplayCommandIssuer#resolve}), {@code -1} for an issuer that resolves to no record.
-     *
-     * @return the record slot of every issuer byte, {@code -1} for an issuer that resolves to no record
-     */
-    private int @NotNull [] createCommandIssuerSlots() {
-        int[] slots = new int[REPLAY_PLAYER_ID_COUNT];
-
-        for (int issuer = 0; issuer < REPLAY_PLAYER_ID_COUNT; issuer++) {
-            ReplayCommandIssuer resolution = this.games.requireSession().resolveCommandIssuer(issuer);
-
-            slots[issuer] = resolution.getStatus() == ReplayCommandIssuer.Status.RESOLVED ? resolution.getRecordIndex() : -1;
-        }
-
-        return slots;
-    }
-
-    /**
      * Draws the live game's popups: the game menu page, the victory / defeat box, or the score screen.
      *
      * @throws IOException if a popup image cannot be loaded
@@ -5934,7 +5500,7 @@ public final class Main implements PresentationSink {
             console.closePopupList();
         }
 
-        if (this.endPhase != END_BOX && menu != null && menu.getPage() == GameMenu.Page.OBJECTIVES && menu.getDialog() != null) {
+        if (!this.games.isOutcomeOpen() && menu != null && menu.getPage() == GameMenu.Page.OBJECTIVES && menu.getDialog() != null) {
             // Objectives text (control 2): the local player's mission objectives map string.
             ScrTriggerContext context = this.games.requireSession().getView().getTriggerContext();
             int index = context == null ? 0 : context.getMissionObjectivesStringIndex(this.games.requireSession().getLocalPlayer());
@@ -6041,10 +5607,6 @@ public final class Main implements PresentationSink {
 
         this.gameMenu          = null;
         this.networkWaitDialog = null;
-        this.outcomeBox        = null;
-        this.outcomeDone       = false;
-        this.outcomeVictory    = false;
-        this.endPhase          = END_NONE;
         this.liveStopMessage   = null;
         this.gameClientState.resetGameInterface();
     }
@@ -6065,8 +5627,13 @@ public final class Main implements PresentationSink {
 
         this.gameMenu          = null;
         this.networkWaitDialog = null;
-        this.outcomeBox        = null;
-        this.endPhase          = END_NONE;
+
+        LoadedGame finishedGame = this.games.findGame();
+
+        if (finishedGame != null) {
+            finishedGame.getOutcomes().close();
+        }
+
         this.playback.setPlaying(false);
         this.closeConsole();
 
