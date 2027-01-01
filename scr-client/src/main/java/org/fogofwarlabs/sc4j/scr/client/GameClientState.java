@@ -479,7 +479,7 @@ final class GameClientState implements ClientState {
             return false;
         }
 
-        this.games.requireSession().selectAtScreen(this.pointer.getX(), this.pointer.getY());
+        this.games.requireSession().getPlacementSelection().selectAtScreen(this.pointer.getX(), this.pointer.getY());
         this.inspection.clear();
 
         return true;

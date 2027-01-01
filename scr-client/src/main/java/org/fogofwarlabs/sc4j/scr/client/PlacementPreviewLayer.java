@@ -84,7 +84,7 @@ final class PlacementPreviewLayer implements WorldLayer {
         }
 
         WorldRenderer renderer = current.requireRenderer();
-        ChkUnit selectedUnit = session.getSelectedPlacement();
+        ChkUnit selectedUnit = session.getPlacementSelection().findPlacement();
 
         for (ChkUnit unit : session.isPlaybackRequested() ? List.<ChkUnit>of() : session.getPlacements()) {
             if (unit.getUnitId() >= session.getView().requireGameData().getUnitTypes().getCount()) {

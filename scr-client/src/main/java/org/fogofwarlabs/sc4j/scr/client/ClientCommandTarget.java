@@ -184,7 +184,7 @@ final class ClientCommandTarget implements CameraCommands.Target, ReplayCommands
      */
     @Override
     public boolean hasPlacement() {
-        return this.games.isLoaded() && this.games.requireSession().getSelectedPlacement() != null;
+        return this.games.isLoaded() && this.games.requireSession().getPlacementSelection().findPlacement() != null;
     }
 
     /**

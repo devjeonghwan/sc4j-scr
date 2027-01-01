@@ -167,16 +167,17 @@ final class DeveloperHud implements DebugCommands.Target {
      * @param colors  the line colours to append to
      */
     private static void collectCommandLines(@NotNull ClientSession session, @NotNull List<String> lines, @NotNull List<Integer> colors) {
-        ReplayCommand command = session.getPendingCommand();
-        ReplayCommandIssuer issuer = session.getPendingCommandIssuer();
+        PendingReplayCommand pending = PendingReplayCommand.find(session);
 
-        if (command == null || issuer == null) {
+        if (pending == null) {
             addHudLine(lines, colors, "Next command: none; turn markers " + session.getView().getCommandDispatchMarkerCount(),
                        MUTED_COLOR);
 
             return;
         }
 
+        ReplayCommand command = pending.getCommand();
+        ReplayCommandIssuer issuer = pending.getIssuer();
         String issuerText = issuer.getStatus() == ReplayCommandIssuer.Status.RESOLVED
                             ? "record " + issuer.getRecordIndex() + " -> player " + Integer.toUnsignedString(issuer.getCommandPlayerIndex())
                             : issuer.getStatus() == ReplayCommandIssuer.Status.UNRESOLVED_EXTENDED_RECORDS ? "issuer: extended records unknown"
@@ -185,8 +186,8 @@ final class DeveloperHud implements DebugCommands.Target {
         addHudLine(lines, colors, "Next command frame " + command.getFrame() + " opcode 0x" + Integer.toHexString(command.getTypeId()) +
                                   " issuer " + Integer.toUnsignedString(command.getPlayerId()) + " (" + issuerText + ")", TEXT_COLOR);
 
-        ReplaySelectionCommand selection = session.getPendingSelection();
-        ReplayTargetCommand target = session.getPendingTarget();
+        ReplaySelectionCommand selection = pending.getSelection();
+        ReplayTargetCommand target = pending.getTarget();
 
         if (selection != null) {
             StringBuilder handles = new StringBuilder();
@@ -209,8 +210,8 @@ final class DeveloperHud implements DebugCommands.Target {
                                                     target.getTargetHandle()) + " type " + target.getUnitTypeId() + " flags " +
                                       target.getQueueFlags() + (target.getOrderId() < 0 ? "" : " order " + target.getOrderId()),
                        ACCENT_COLOR);
-        } else if (session.getPendingCommandError() != null) {
-            addHudLine(lines, colors, "Command payload invalid: " + session.getPendingCommandError(), WARNING_COLOR);
+        } else if (pending.getError() != null) {
+            addHudLine(lines, colors, "Command payload invalid: " + pending.getError(), WARNING_COLOR);
         } else {
             ReplayCommandDescription description = ReplayCommandDescription.describe(command);
 
@@ -589,7 +590,7 @@ final class DeveloperHud implements DebugCommands.Target {
      * @param camera   the camera of the game
      */
     void drawPlacementOutline(@NotNull WorldRenderer renderer, @NotNull ClientCamera camera) {
-        ChkUnit placement = this.games.requireSession().getSelectedPlacement();
+        ChkUnit placement = this.games.requireSession().getPlacementSelection().findPlacement();
 
         if (placement == null) {
             return;
@@ -912,14 +913,14 @@ final class DeveloperHud implements DebugCommands.Target {
     }
 
     /**
-     * Describes the selected map placement in map this.inspection.
+     * Describes the selected map placement in the map inspection.
      *
      * @param session the session of the game
      * @param lines   the lines to append to
      * @param colors  the line colours to append to
      */
     private void collectPlacementLines(@NotNull ClientSession session, @NotNull List<String> lines, @NotNull List<Integer> colors) {
-        ChkUnit selectedUnit = session.getSelectedPlacement();
+        ChkUnit selectedUnit = session.getPlacementSelection().findPlacement();
 
         if (selectedUnit == null) {
             addHudLine(lines, colors, "Click a unit on the map to inspect its map input values.", MUTED_COLOR);

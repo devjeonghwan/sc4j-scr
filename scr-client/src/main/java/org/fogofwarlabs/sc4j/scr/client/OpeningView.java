@@ -80,7 +80,7 @@ final class OpeningView {
         this.zoomTo(camera, 1);
         camera.centerOn(focusUnit.getX(), focusUnit.getY());
 
-        ChkUnit inspectedUnit = session.selectPlacementForInspection(this.options.getFocusUnit());
+        ChkUnit inspectedUnit = session.getPlacementSelection().select(this.options.getFocusUnit());
         int frameCount = renderer.getUnitFrameCount(inspectedUnit.getUnitId());
 
         if (this.options.getUnitFrame() >= frameCount) {

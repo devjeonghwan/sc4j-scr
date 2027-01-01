@@ -46,12 +46,12 @@ import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkFile;
 import org.fogofwarlabs.sc4j.scr.data.format.chk.ChkUnit;
 import org.fogofwarlabs.sc4j.scr.data.format.mpq.MpqArchive;
 import org.fogofwarlabs.sc4j.scr.data.format.mpq.MpqCryptoUtils;
-import org.fogofwarlabs.sc4j.scr.data.format.replay.*;
+import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayFile;
+import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayHeader;
 import org.fogofwarlabs.sc4j.scr.data.format.terrain.TerrainTileset;
 import org.fogofwarlabs.sc4j.scr.data.format.text.LegacyTextUtils;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrResourceProvider;
 import org.fogofwarlabs.sc4j.scr.data.resource.ScrSoundFiles;
-import org.fogofwarlabs.sc4j.scr.data.type.ScrUnitTypeView;
 import org.fogofwarlabs.sc4j.scr.game.frame.GameSpeed;
 import org.fogofwarlabs.sc4j.scr.game.player.*;
 import org.fogofwarlabs.sc4j.scr.game.presentation.*;
@@ -130,10 +130,6 @@ public final class ClientSession implements AutoCloseable {
      * The script, movement and local animation invocation budget.
      */
     private static final int INSTRUCTION_LIMIT = 100000;
-    /**
-     * The inspection pointer padding in screen pixels.
-     */
-    private static final float INSPECTION_PADDING_PIXELS = 4.0f;
 
     /**
      * The time the stall stamp lies before the interface clock at a start, in milliseconds.
@@ -834,7 +830,6 @@ public final class ClientSession implements AutoCloseable {
     private @NotNull ScrGameView view;
     private @NotNull ScrPresentation presentation;
     private final @NotNull ClientCamera camera;
-    private @Nullable ChkUnit selectedPlacement;
 
     private boolean closed;
     private @Nullable ReplayRuntime runtime;
@@ -979,6 +974,7 @@ public final class ClientSession implements AutoCloseable {
 
     private final @NotNull SessionSaves saves;
     private final @NotNull SessionChat chat;
+    private final @NotNull PlacementSelection placementSelection;
 
     private int gameFlags;
     /**
@@ -990,11 +986,6 @@ public final class ClientSession implements AutoCloseable {
      */
     private int sessionLatency;
 
-    private @Nullable ReplayCommandIssuer pendingCommandIssuer;
-    private @Nullable ReplayCommand pendingCommand;
-    private @Nullable ReplaySelectionCommand pendingSelection;
-    private @Nullable ReplayTargetCommand pendingTarget;
-    private @Nullable String pendingCommandError;
 
     /**
      * Creates a {@link ClientSession} instance for the replay and embedded map.
@@ -1027,7 +1018,6 @@ public final class ClientSession implements AutoCloseable {
         this.presentation      = new ScrPresentation(this.state);
         this.camera            = new ClientCamera(this.state.getMap().getWidth() * TerrainTileset.TILE_SIZE,
                                                   this.state.getMap().getHeight() * TerrainTileset.TILE_SIZE);
-        this.selectedPlacement = null;
 
         this.state.getInterfaceLink().loadColors(installation.getResources(), this.mapFile.getTileset());
 
@@ -1099,17 +1089,11 @@ public final class ClientSession implements AutoCloseable {
         this.saves = new SessionSaves(this, this.installation);
         this.chat  = new SessionChat(this);
 
+        this.placementSelection = new PlacementSelection(this);
+
         this.gameFlags      = 0;
         this.sessionNetwork = null;
         this.sessionLatency = 0;
-
-        this.pendingCommandIssuer = null;
-        this.pendingCommand       = null;
-        this.pendingSelection     = null;
-        this.pendingTarget        = null;
-        this.pendingCommandError  = null;
-
-        this.refreshPendingCommand();
 
         // Opens the session's work scope after every step that can fail.
         this.work = work.openChild(WORK_SCOPE_NAME);
@@ -1396,6 +1380,13 @@ public final class ClientSession implements AutoCloseable {
     }
 
     /**
+     * @return the map placement the developer inspects
+     */
+    @NotNull PlacementSelection getPlacementSelection() {
+        return this.placementSelection;
+    }
+
+    /**
      * Resolves a recorded replay command issuer to the player record of the session's game.
      *
      * @param recordedIssuer the recorded issuer byte
@@ -1413,55 +1404,6 @@ public final class ClientSession implements AutoCloseable {
         return this.camera;
     }
 
-    /**
-     * @return the selected map placement for read-only inspection, or {@code null} if nothing is selected
-     */
-    public @Nullable ChkUnit getSelectedPlacement() {
-        return this.selectedPlacement;
-    }
-
-
-    /**
-     * Returns the next decoded command without consuming or applying it.
-     * <p>
-     * If the parser skipped unknown command blocks, this may not be the first recorded command.
-     * Explicit map inspection never consumes commands; replay execution advances this cursor.
-     *
-     * @return the pending decoded command for read-only inspection, or {@code null} if none was decoded
-     */
-    public @Nullable ReplayCommand getPendingCommand() {
-        return this.pendingCommand;
-    }
-
-    /**
-     * Returns issuer diagnostics for the pending command without changing player records. Unresolved records receive no fallback slot.
-     *
-     * @return the initial resolution, or {@code null} if no command was decoded
-     */
-    public @Nullable ReplayCommandIssuer getPendingCommandIssuer() {
-        return this.pendingCommandIssuer;
-    }
-
-    /**
-     * @return the pending selection payload with raw handles, or {@code null} for another opcode or malformed payload
-     */
-    public @Nullable ReplaySelectionCommand getPendingSelection() {
-        return this.pendingSelection;
-    }
-
-    /**
-     * @return the pending target payload with unresolved unit handle, or {@code null} for another opcode or malformed payload
-     */
-    public @Nullable ReplayTargetCommand getPendingTarget() {
-        return this.pendingTarget;
-    }
-
-    /**
-     * @return the command decoding error, or {@code null} if the pending payload did not fail decoding
-     */
-    public @Nullable String getPendingCommandError() {
-        return this.pendingCommandError;
-    }
 
 
     /**
@@ -2319,7 +2261,7 @@ public final class ClientSession implements AutoCloseable {
         }
 
         this.playbackRequested = true;
-        this.selectedPlacement = null;
+        this.placementSelection.clear();
 
         try {
             this.hostTiming = this.hostTickClock::readElapsedTicks;
@@ -2375,8 +2317,6 @@ public final class ClientSession implements AutoCloseable {
         } catch (IOException | RuntimeException exception) {
             this.retainFailure("Startup " + (this.runtime == null ? CONSTRUCTION_PHASE : this.runtime.getPhase()), exception);
         }
-
-        this.refreshPendingCommand();
     }
 
     /**
@@ -2623,129 +2563,6 @@ public final class ClientSession implements AutoCloseable {
         }
     }
 
-    private void refreshPendingCommand() {
-        ReplaySession replaySession = this.runtime == null ? null : this.runtime.getSession();
-        List<ReplayCommand> commands = this.replay.getCommands();
-        ReplayCommand nextCommand;
-
-        if (replaySession != null) {
-            nextCommand = replaySession.getPendingCommand();
-        } else {
-            nextCommand = commands.isEmpty() ? null : commands.getFirst();
-        }
-
-        this.pendingCommandIssuer = nextCommand == null ? null : ReplayCommandIssuer.resolve(this.state, nextCommand.getPlayerId());
-
-        if (nextCommand == this.pendingCommand) {
-            return;
-        }
-
-        this.pendingCommand = nextCommand;
-
-        ReplaySelectionCommand selection = null;
-        ReplayTargetCommand target = null;
-        String commandError = null;
-
-        if (this.pendingCommand != null) {
-            try {
-                if (ReplaySelectionCommand.supports(this.pendingCommand.getTypeId())) {
-                    selection = ReplaySelectionCommand.parse(this.pendingCommand);
-                } else if (ReplayTargetCommand.supports(this.pendingCommand.getTypeId())) {
-                    target = ReplayTargetCommand.parse(this.pendingCommand);
-                }
-            } catch (IOException exception) {
-                commandError = exception.getMessage();
-            }
-        }
-
-        this.pendingSelection    = selection;
-        this.pendingTarget       = target;
-        this.pendingCommandError = commandError;
-    }
-
-
-    /**
-     * Selects the nearest unit center whose DAT bounds cover the pointer.
-     * <p>
-     * Bounds receive four screen pixels of inspection padding. This is a client selection policy, not the native selection,
-     * visibility or ownership rules.
-     *
-     * @param horizontal the pointer position from the left viewport edge in screen pixels
-     * @param vertical   the pointer position from the top viewport edge in screen pixels
-     * @return the selected unit, or {@code null} if the viewport position does not hit a unit
-     * @throws NullPointerException if the world was built without game data
-     */
-    public @Nullable ChkUnit selectAtScreen(float horizontal, float vertical) {
-        this.selectedPlacement = null;
-
-        if (this.closed || this.playbackRequested || !Float.isFinite(horizontal) || !Float.isFinite(vertical) ||
-            horizontal < 0 || vertical < 0 || horizontal >= this.camera.getViewportWidth() || vertical >= this.camera.getViewportHeight()) {
-            return null;
-        }
-
-        int worldHorizontal = this.camera.getMapPixelX(horizontal);
-        int worldVertical = this.camera.getMapPixelY(vertical);
-        float padding = INSPECTION_PADDING_PIXELS / this.camera.getZoom();
-        float closestDistance = Float.POSITIVE_INFINITY;
-        ScrUnitTypeView units = this.state.requireGameData().getUnitTypes();
-        List<ChkUnit> currentUnits = this.getPlacements();
-
-        for (int unitIndex = currentUnits.size() - 1; unitIndex >= 0; unitIndex--) {
-            ChkUnit unit = currentUnits.get(unitIndex);
-            int unitType = unit.getUnitId();
-
-            if (unitType >= units.getCount()) {
-                continue;
-            }
-
-            float relativeHorizontal = worldHorizontal - unit.getX();
-            float relativeVertical = worldVertical - unit.getY();
-
-            if (relativeHorizontal < -units.getDimensionLeft(unitType) - padding ||
-                relativeHorizontal > units.getDimensionRight(unitType) + padding ||
-                relativeVertical < -units.getDimensionUp(unitType) - padding ||
-                relativeVertical > units.getDimensionDown(unitType) + padding) {
-                continue;
-            }
-
-            float distance = relativeHorizontal * relativeHorizontal + relativeVertical * relativeVertical;
-
-            if (distance < closestDistance) {
-                closestDistance        = distance;
-                this.selectedPlacement = unit;
-            }
-        }
-
-        return this.selectedPlacement;
-    }
-
-    /**
-     * Selects an exact CHK UNIT record for local inspection.
-     * <p>
-     * This index is not a game unit handle and never issues a gameplay command.
-     * Unlike pointer hit testing, this also distinguishes units at the same position.
-     *
-     * @param unitIndex the zero-based index in the map input list
-     * @return the selected unit
-     * @throws IllegalStateException     if the session is closed
-     * @throws IndexOutOfBoundsException if the index is outside the current unit list
-     */
-    public @NotNull ChkUnit selectPlacementForInspection(int unitIndex) {
-        if (this.closed) {
-            throw Exceptions.newIllegalStateException("The session is closed.");
-        }
-
-        this.selectedPlacement = this.getPlacements().get(unitIndex);
-
-        return this.selectedPlacement;
-    }
-
-    /**
-     * Clears the client inspection selection without changing simulation state.
-     */
-    public void clearSelection() {
-        this.selectedPlacement = null;
-    }
 
 
     /**
@@ -2781,18 +2598,11 @@ public final class ClientSession implements AutoCloseable {
             return false;
         }
 
-        boolean completed;
-        boolean followed;
-
         this.loopPending = false;
         this.setLoopsAudible(audible);
 
-        try {
-            completed = current.runTick();
-            followed  = this.followLoop();
-        } finally {
-            this.refreshPendingCommand();
-        }
+        boolean completed = current.runTick();
+        boolean followed = this.followLoop();
 
         return followed && completed;
     }
@@ -3057,7 +2867,6 @@ public final class ClientSession implements AutoCloseable {
         } finally {
             this.followLoop();
             this.followSeekEnd();
-            this.refreshPendingCommand();
         }
     }
 
@@ -3291,18 +3100,17 @@ public final class ClientSession implements AutoCloseable {
         if (previousTiming != null) {
             this.restoreReplaySpeed(previousTiming.getSpeedIndex(), previousTiming.getFactor());
         }
-
-        this.refreshPendingCommand();
     }
 
     /**
      * Clears what the session keeps of the game before a restart: the replay pause, the failure and the selected placement.
      */
     private void clearRestartState() {
-        this.replayPaused      = false;
-        this.pausedMode        = PLAYING_TIMING_MODE;
-        this.failure           = null;
-        this.selectedPlacement = null;
+        this.replayPaused = false;
+        this.pausedMode   = PLAYING_TIMING_MODE;
+        this.failure      = null;
+
+        this.placementSelection.clear();
     }
 
     /**
@@ -3857,8 +3665,8 @@ public final class ClientSession implements AutoCloseable {
     @Override
     public void close() {
         if (!this.closed) {
-            this.closed            = true;
-            this.selectedPlacement = null;
+            this.closed = true;
+            this.placementSelection.clear();
 
             IgnoreException.execute(
                     this::leaveNetworkGame,
