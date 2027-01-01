@@ -10,6 +10,7 @@ import org.fogofwarlabs.sc4j.engine.client.camera.scripted.SteppedScrollRate;
 import org.fogofwarlabs.sc4j.engine.client.console.ConsoleCommandRegistry;
 import org.fogofwarlabs.sc4j.engine.client.input.InputEvent;
 import org.fogofwarlabs.sc4j.engine.client.input.Key;
+import org.fogofwarlabs.sc4j.engine.simulation.StatePart;
 import org.fogofwarlabs.sc4j.scr.client.debug.CameraCommands;
 import org.fogofwarlabs.sc4j.scr.game.extension.ScrCameraInput;
 import org.jetbrains.annotations.NotNull;
@@ -281,5 +282,23 @@ public final class ScrCameraDriver implements CameraDriver {
     public void reset() {
         this.centerView.reset();
         this.scroll.reset();
+    }
+
+    /**
+     * Saves the current values, between two ticks.
+     * <p>
+     * Saves the edge and key scroll and the Center View scroll with its arrival callback.
+     *
+     * @return the saved values
+     */
+    @Override
+    public StatePart.@NotNull SavedValues saveValues() {
+        StatePart.SavedValues edge = this.scroll.saveValues();
+        StatePart.SavedValues target = this.centerView.saveValues();
+
+        return () -> {
+            edge.restore();
+            target.restore();
+        };
     }
 }

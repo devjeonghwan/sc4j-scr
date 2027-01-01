@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.client.audio;
 
+import org.fogofwarlabs.sc4j.engine.simulation.StatePart;
 import org.fogofwarlabs.sc4j.scr.client.configuration.OptionStore;
 import org.fogofwarlabs.sc4j.scr.client.world.ScrGameView;
 import org.fogofwarlabs.sc4j.scr.client.world.ScrPresentation;
@@ -23,7 +24,7 @@ import java.util.List;
  * game's C runtime generator ({@link ScrPresentation#getRuntimeRandom}), which the creep tile variants and the game's other C runtime
  * users share.
  */
-public final class UnitSpeech {
+public final class UnitSpeech implements StatePart {
     private static final int ZERG_SOUND_RACE = 0;
     private static final int TERRAN_SOUND_RACE = 1;
     private static final int PROTOSS_SOUND_RACE = 2;
@@ -524,5 +525,37 @@ public final class UnitSpeech {
         this.lastSoundId = value;
 
         return value;
+    }
+
+    /**
+     * Saves the current values, between two ticks.
+     * <p>
+     * Saves the repeated selection clicks of a unit, the last response and the cooldowns with the time of the last tick.
+     *
+     * @return the saved values
+     */
+    @Override
+    public StatePart.@NotNull SavedValues saveValues() {
+        long savedTick = this.lastTickMilliseconds;
+
+        Unit savedUnit = this.guardUnit;
+        int savedGuard = this.guardCounter;
+        int savedClicks = this.clickCount;
+        int savedSound = this.lastSoundId;
+
+        int savedCooldown = this.alertCooldown;
+        int savedMarks = this.markCounter;
+
+        return () -> {
+            this.lastTickMilliseconds = savedTick;
+
+            this.guardUnit    = savedUnit;
+            this.guardCounter = savedGuard;
+            this.clickCount   = savedClicks;
+            this.lastSoundId  = savedSound;
+
+            this.alertCooldown = savedCooldown;
+            this.markCounter   = savedMarks;
+        };
     }
 }

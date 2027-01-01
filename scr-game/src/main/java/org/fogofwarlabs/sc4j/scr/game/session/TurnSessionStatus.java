@@ -19,6 +19,7 @@ import java.util.function.IntSupplier;
  * {@link DepartureKind#DROPPED}.
  */
 final class TurnSessionStatus implements SessionStatus {
+    private final @NotNull TurnExchange exchange;
     private final @NotNull LockstepTransport transport;
     private final @NotNull PeerDepartureListener listener;
     private final @NotNull IntSupplier turnsInTransit;
@@ -30,12 +31,13 @@ final class TurnSessionStatus implements SessionStatus {
     /**
      * Creates a {@link TurnSessionStatus} instance of a session that has not started.
      *
-     * @param transport      the turn stream
+     * @param exchange       the turn exchange over the turn stream
      * @param listener       the listener of the departures, this machine's included
      * @param turnsInTransit returns the local turns kept in transit, the input delay of the session
      */
-    TurnSessionStatus(@NotNull LockstepTransport transport, @NotNull PeerDepartureListener listener, @NotNull IntSupplier turnsInTransit) {
-        this.transport      = transport;
+    TurnSessionStatus(@NotNull TurnExchange exchange, @NotNull PeerDepartureListener listener, @NotNull IntSupplier turnsInTransit) {
+        this.exchange       = exchange;
+        this.transport      = exchange.getTransport();
         this.listener       = listener;
         this.turnsInTransit = turnsInTransit;
 
@@ -118,7 +120,7 @@ final class TurnSessionStatus implements SessionStatus {
     }
 
     /**
-     * Takes the new departures of the transport after a receive and reports them to the listener, the first departure of each participant. Does
+     * Takes the new departures of the turn exchange after a receive and reports them to the listener, the first departure of each participant. Does
      * nothing before the start of the session.
      *
      * @param tick the tick about to run
@@ -130,7 +132,7 @@ final class TurnSessionStatus implements SessionStatus {
             return;
         }
 
-        for (PeerDeparture departure : this.transport.takeDepartures()) {
+        for (PeerDeparture departure : this.exchange.takeDepartures()) {
             if (!log.hasDeparted(departure.getPeer())) {
                 log.report(departure, tick);
             }

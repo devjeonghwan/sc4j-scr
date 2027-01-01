@@ -8,6 +8,7 @@ import org.fogofwarlabs.sc4j.engine.command.CommandRegistry;
 import org.fogofwarlabs.sc4j.engine.command.CommandSink;
 import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.simulation.StatePart;
 import org.fogofwarlabs.sc4j.scr.client.ui.console.ConsoleModel;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandCodec;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandCodecs;
@@ -191,5 +192,17 @@ public final class ScrCommandIssuer implements CommandIssuer {
     @Override
     public boolean handleInput(@NotNull InputEvent event) {
         return this.issuer.handleInput(event);
+    }
+
+    /**
+     * Saves the current values, between two ticks.
+     * <p>
+     * Saves the pending action, which waits in the targeting mode of the console.
+     *
+     * @return the saved values
+     */
+    @Override
+    public StatePart.@NotNull SavedValues saveValues() {
+        return this.issuer.saveValues();
     }
 }

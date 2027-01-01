@@ -10,6 +10,7 @@ import org.fogofwarlabs.sc4j.engine.lockstep.SyncMismatch;
 import org.fogofwarlabs.sc4j.engine.map.storage.MapFolders;
 import org.fogofwarlabs.sc4j.engine.script.inspector.DevToolsClientScenario;
 import org.fogofwarlabs.sc4j.engine.session.*;
+import org.fogofwarlabs.sc4j.engine.simulation.SimulationState;
 import org.fogofwarlabs.sc4j.net.DatagramLink;
 import org.fogofwarlabs.sc4j.net.InMemoryDatagramNetwork;
 import org.fogofwarlabs.sc4j.net.NetworkAddress;
@@ -115,6 +116,9 @@ final class ControlledLanGameTest {
     private static final int SECOND_TICKS = 80;
     private static final int LAST_TICKS = 120;
     private static final int UNREACHED_TICKS = 1_000;
+
+    private static final int FIRST_TARGET = 1_000;
+    private static final int SECOND_TARGET = 2_000;
 
     private static final int CHANGED_MINERALS = 1_000;
 
@@ -520,6 +524,91 @@ final class ControlledLanGameTest {
             Assertions.assertEquals(List.of(), machine.events.desyncCounts, machine.name);
             Assertions.assertEquals(List.of(), machine.events.departures, machine.name);
             Assertions.assertEquals(List.of(), machine.events.endReasons, machine.name);
+        }
+    }
+
+    @Test
+    void two_clients_that_go_back_at_the_same_tick_stay_in_step(@TempDir @NotNull Path folder) throws Exception {
+        Machine host = this.open(folder, "host", true);
+        Machine guest = this.open(folder, "guest", true);
+        Path replay = folder.resolve("remaining.rep");
+
+        this.startGame(folder);
+
+        List<SimulationState> first = this.saveStates();
+
+        // The selection of this order is shown when the second states are saved.
+        ClientSceneScenario.orderWorker(host.requireSession(), SECOND_TARGET, SECOND_TARGET);
+        this.advanceTo(FIRST_TICKS);
+        ClientSceneScenario.orderWorker(host.requireSession(), FIRST_TARGET, FIRST_TARGET);
+        this.advanceTo(FIRST_TICKS + 1);
+        ClientSceneScenario.orderWorker(guest.requireSession(), SECOND_TARGET, FIRST_TARGET);
+
+        List<SimulationState> second = this.saveStates();
+
+        this.advanceTo(SECOND_TICKS);
+
+        long expected = host.getEngineGame().computeSharedStateHash();
+
+        for (int count = 0; count < 2; count++) {
+            ClientSceneScenario.orderWorker(guest.requireSession(), SECOND_TARGET, SECOND_TARGET);
+            this.advanceTo(SECOND_TICKS + count + 1);
+            this.restoreStates(second);
+            this.advanceTo(SECOND_TICKS);
+
+            Assertions.assertEquals(expected, host.getEngineGame().computeSharedStateHash(), "the orders in transit run again");
+        }
+
+        this.restoreStates(first);
+        this.advanceTo(SECOND_TICKS);
+
+        Assertions.assertNotEquals(expected, host.getEngineGame().computeSharedStateHash(), "no order runs");
+
+        this.restoreStates(second);
+        this.advanceTo(SECOND_TICKS);
+        ClientSceneScenario.orderWorker(host.requireSession(), SECOND_TARGET, SECOND_TARGET);
+        this.advanceTo(LAST_TICKS);
+
+        for (Machine machine : this.machines) {
+            Assertions.assertEquals(List.of(), machine.events.desyncCounts, machine.name);
+            Assertions.assertEquals(List.of(), machine.events.departures, machine.name);
+            Assertions.assertEquals(List.of(), machine.events.endReasons, machine.name);
+        }
+
+        long played = host.getEngineGame().computeSharedStateHash();
+
+        Files.write(replay, host.requireSession().writeReplay());
+
+        try (ClientSession viewer = ClientSceneScenario.startReplay(replay)) {
+            while (viewer.getGame().getCurrentFrame() < host.requireSession().getGame().getCurrentFrame()) {
+                Assertions.assertTrue(viewer.stepFrame(false), viewer.getStatus());
+            }
+
+            Assertions.assertEquals(played, viewer.getGame().getEngineGame().computeSharedStateHash(), "the replay plays the remaining game");
+        }
+    }
+
+    @Test
+    void a_client_that_goes_back_alone_causes_desyncs(@TempDir @NotNull Path folder) throws Exception {
+        Machine host = this.open(folder, "host", true);
+
+        this.open(folder, "guest", true);
+        this.startGame(folder);
+        this.advanceTo(FIRST_TICKS);
+
+        SimulationState state = host.scenario.getControl().saveState();
+
+        this.advanceTo(SECOND_TICKS);
+        host.scenario.getControl().restoreState(state);
+
+        for (Machine machine : this.machines) {
+            machine.scenario.getControl().advance(new SimulationAdvance.Builder(UNREACHED_TICKS).setTimeLimit(LONG_HOLD).build());
+        }
+
+        this.runUntil(() -> this.machines.stream().noneMatch(machine -> machine.events.desyncCounts.isEmpty()), "both clients report a desync");
+
+        for (Machine machine : this.machines) {
+            Assertions.assertNull(machine.requireSession().getFailureBoundary(), machine.name);
         }
     }
 
@@ -931,6 +1020,23 @@ final class ControlledLanGameTest {
                 throw Exceptions.newUncheckedIOException(exception);
             }
         });
+    }
+
+    private @NotNull List<@NotNull SimulationState> saveStates() {
+        return this.machines.stream().map(machine -> machine.scenario.getControl().saveState()).toList();
+    }
+
+    /**
+     * Goes back to the states of all clients, in the order of the clients.
+     */
+    private void restoreStates(@NotNull List<@NotNull SimulationState> states) {
+        for (int index = 0; index < states.size(); index++) {
+            Machine machine = this.machines.get(index);
+
+            machine.scenario.getControl().restoreState(states.get(index));
+
+            Assertions.assertEquals(states.get(index).getTick(), machine.getTick(), machine.name);
+        }
     }
 
     private void runFor(long milliseconds) throws Exception {

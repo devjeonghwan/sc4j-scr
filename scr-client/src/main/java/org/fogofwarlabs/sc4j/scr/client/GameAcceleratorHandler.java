@@ -405,7 +405,7 @@ final class GameAcceleratorHandler {
         WorldInterface world = this.games.findWorldInterface();
 
         if (this.games.isConsoleShown() && world != null) {
-            CommandInput.Result result = world.handleControlGroupKey(digit, control, shift, alt, this.client.getTime());
+            CommandInput.Result result = world.handleControlGroupKey(digit, control, shift, alt, this.games.requireSession().getInterfaceTime());
 
             LOGGER.debug("UI CONTROL GROUP: " + result);
         }

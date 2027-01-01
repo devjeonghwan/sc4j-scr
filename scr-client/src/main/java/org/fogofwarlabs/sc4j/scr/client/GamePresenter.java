@@ -5,6 +5,7 @@ import org.fogofwarlabs.sc4j.engine.client.camera.ViewJumps;
 import org.fogofwarlabs.sc4j.engine.client.hud.MinimapDisplay;
 import org.fogofwarlabs.sc4j.engine.client.hud.MinimapPingKind;
 import org.fogofwarlabs.sc4j.engine.player.Player;
+import org.fogofwarlabs.sc4j.engine.simulation.StatePart;
 import org.fogofwarlabs.sc4j.scr.client.audio.ClientAudio;
 import org.fogofwarlabs.sc4j.scr.client.audio.SoundSettings;
 import org.fogofwarlabs.sc4j.scr.client.audio.SoundTable;
@@ -55,7 +56,7 @@ import java.util.Locale;
  * ({@link ClientSession#setPresentationSink}), whose writes to the local input and the local view it passes on, and it ends the game on the stage
  * with the outcome of the local player.
  */
-final class GamePresenter implements PresentationSink {
+final class GamePresenter implements PresentationSink, StatePart {
     /**
      * The unit types with a {@code units.dat} ready sound (types {@code 0..105}).
      */
@@ -275,14 +276,14 @@ final class GamePresenter implements PresentationSink {
     }
 
     /**
-     * Advances the unit speech and the running transmission to the scene time; a transmission that ends continues the triggers that wait for it.
+     * Advances the unit speech and the running transmission to the interface time; a transmission that ends continues the triggers that wait for it.
      */
     void update() {
         if (this.speech != null) {
             this.speech.tick();
         }
 
-        if (this.transmissionTimer.expire((int) this.client.getTime())) {
+        if (this.transmissionTimer.expire((int) this.session.getInterfaceTime())) {
             this.session.completeTransmission();
         }
     }
@@ -441,7 +442,7 @@ final class GamePresenter implements PresentationSink {
         Object shown = new Object();
 
         this.transmission = shown;
-        this.transmissionTimer.arm((int) this.client.getTime(), durationMilliseconds);
+        this.transmissionTimer.arm((int) this.session.getInterfaceTime(), durationMilliseconds);
 
         if (console != null) {
             console.showTransmission(unitType, durationMilliseconds, this.client.getTime());
@@ -906,5 +907,32 @@ final class GamePresenter implements PresentationSink {
         if (jumps != null) {
             jumps.storeAlert(x, y);
         }
+    }
+
+    /**
+     * Saves the current values, between two ticks.
+     * <p>
+     * Saves the running transmission and the cooldowns of the alerts and the unit speech.
+     *
+     * @return the saved values
+     */
+    @Override
+    public StatePart.@NotNull SavedValues saveValues() {
+        StatePart.SavedValues timer = this.transmissionTimer.saveValues();
+        StatePart.SavedValues speaking = this.speech != null ? this.speech.saveValues() : null;
+
+        Object savedTransmission = this.transmission;
+        long savedCooldownEnd = this.alertCooldownEnd;
+
+        return () -> {
+            timer.restore();
+
+            if (speaking != null) {
+                speaking.restore();
+            }
+
+            this.transmission     = savedTransmission;
+            this.alertCooldownEnd = savedCooldownEnd;
+        };
     }
 }

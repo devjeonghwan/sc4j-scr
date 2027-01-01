@@ -76,10 +76,16 @@ final class PassClock {
     void begin(long time) {
         this.restart(time);
 
-        this.interfaceTicks = !this.games.isLoaded()
-                              ? 0
-                              : this.games.requireSession().getPresentation().getInterfaceLink().getLocalInterface()
-                                    .advanceInterfaceTicks((int) this.client.getTime(), MAXIMUM_INTERFACE_TICKS);
+        if (!this.games.isLoaded()) {
+            this.interfaceTicks = 0;
+
+            return;
+        }
+
+        ClientSession session = this.games.requireSession();
+
+        this.interfaceTicks = session.getPresentation().getInterfaceLink().getLocalInterface()
+                                     .advanceInterfaceTicks((int) session.getInterfaceTime(), MAXIMUM_INTERFACE_TICKS);
     }
 
     /**

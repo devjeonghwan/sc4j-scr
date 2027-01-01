@@ -10,6 +10,8 @@ import org.fogofwarlabs.sc4j.engine.command.CommandType;
 import org.fogofwarlabs.sc4j.engine.lockstep.*;
 import org.fogofwarlabs.sc4j.engine.profile.ProfileSource;
 import org.fogofwarlabs.sc4j.engine.session.*;
+import org.fogofwarlabs.sc4j.engine.simulation.StatePart;
+import org.fogofwarlabs.sc4j.engine.state.snapshot.SnapshotContributor;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotReader;
 import org.fogofwarlabs.sc4j.engine.state.snapshot.StateSnapshotWriter;
 import org.fogofwarlabs.sc4j.scr.core.TerminatedStringUtils;
@@ -48,8 +50,13 @@ import java.util.function.IntSupplier;
  * <p>
  * Live play, the saved replay and playback use the common replay runtime and one command path. A single-player
  * command queued at the current frame executes and is recorded in the following frame.
+ * <p>
+ * A game that is no session game goes back to a saved state of its simulation ({@link StatePart}). The snapshot of the attached session includes
+ * the values that the turn steps change ({@link #attachReplaySession}); this part includes the recorded commands, the turns in transit, the
+ * outgoing turn and the Dynamic Turn Rate. The written replay contains the commands up to the saved state and those after going back. In a network
+ * game every machine saves at the same frame and goes back at the same frame. The number of Sync mismatches does not change.
  */
-public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester {
+public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester, StatePart {
     /**
      * The frame count stored in the running header; the saved header receives the real count.
      */
@@ -256,18 +263,18 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     }
 
     /**
-     * Sends the turns of a network game through its transport.
+     * Sends the extra turns of a network game through its turn exchange.
      */
-    private static final class TransportTurnSender implements OutgoingTurnBuffer.TurnSender {
-        private final @NotNull LockstepTransport transport;
+    private static final class ExchangeTurnSender implements OutgoingTurnBuffer.TurnSender {
+        private final @NotNull TurnExchange exchange;
 
         /**
-         * Creates a {@link TransportTurnSender} instance.
+         * Creates a {@link ExchangeTurnSender} instance.
          *
-         * @param transport the network turn stream
+         * @param exchange the turn exchange over the network turn stream
          */
-        private TransportTurnSender(@NotNull LockstepTransport transport) {
-            this.transport = transport;
+        private ExchangeTurnSender(@NotNull TurnExchange exchange) {
+            this.exchange = exchange;
         }
 
         /**
@@ -275,7 +282,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
          */
         @Override
         public int getTurnsInTransit() {
-            return this.transport.getTurnsInTransit();
+            return this.exchange.getTurnsInTransit();
         }
 
         /**
@@ -285,7 +292,75 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
          */
         @Override
         public void sendTurn(byte @NotNull [] turn) {
-            this.transport.sendTurn(turn);
+            this.exchange.sendTurn(turn);
+        }
+    }
+
+    /**
+     * Includes the values that the turn steps of a single-player game or of a network turn stream change outside the game in the snapshot of the
+     * attached session.
+     */
+    private final class TurnSession implements SnapshotContributor {
+        /**
+         * Tests whether this part can write its state into a snapshot.
+         *
+         * @return {@code true} if the pause rule can ({@link PauseRule#canSnapshot()}), {@code false} otherwise
+         */
+        @Override
+        public boolean canSnapshot() {
+            return LiveGame.this.pauseRule.canSnapshot();
+        }
+
+        /**
+         * Writes this part of the simulation state.
+         * <p>
+         * Writes the values of the turn steps ({@link LiveGame#writeTurnValues}), the outcome, the start of the network turns, the
+         * single-player turns in transit and the Sync records.
+         *
+         * @param writer the writer of the snapshot
+         */
+        @Override
+        public void writeSnapshot(@NotNull StateSnapshotWriter writer) {
+            LiveGame live = LiveGame.this;
+            SyncRing ring = live.syncRing;
+
+            live.writeTurnValues(writer);
+
+            writer.writeInt(live.localOutcome);
+
+            writer.writeBoolean(live.networkStarted);
+            writer.writeInt(live.startupTurnCommandCount);
+
+            live.loopbackTurns.writeSnapshot(writer);
+
+            if (writer.writePresence(ring)) {
+                ring.writeSnapshot(writer);
+            }
+        }
+
+        /**
+         * Reads this part of the simulation state back, replacing the current values.
+         *
+         * @param reader the reader of the snapshot
+         * @throws IOException if the snapshot ends early or its values do not fit this part
+         */
+        @Override
+        public void readSnapshot(@NotNull StateSnapshotReader reader) throws IOException {
+            LiveGame live = LiveGame.this;
+            SyncRing ring = live.syncRing;
+
+            live.readTurnValues(reader);
+
+            live.localOutcome = reader.readInt();
+
+            live.networkStarted          = reader.readBoolean();
+            live.startupTurnCommandCount = reader.readInt();
+
+            live.loopbackTurns.readSnapshot(reader);
+
+            if (reader.readPresence(ring, "Sync records")) {
+                ring.readSnapshot(reader);
+            }
         }
     }
 
@@ -411,6 +486,11 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
         PauseRule created = ScrSimulationExtensionUtils.createPauseRule(game.getSetup());
 
         return created != null ? created : new NativePauseRule(game.getGameContext().getContextPauses());
+    }
+
+    private static <T> void replaceAll(@NotNull List<T> target, @NotNull List<T> values) {
+        target.clear();
+        target.addAll(values);
     }
 
 
@@ -1732,12 +1812,13 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
      * @param turnsInTransit the local turns kept in transit
      */
     public void attachNetwork(@NotNull LockstepTransport transport, int turnsInTransit) {
-        TurnSessionStatus status = new TurnSessionStatus(transport, this.networkEvents, () -> this.turnsInTransit);
+        TurnExchange exchange = new TurnExchange(transport, this.outgoingTurn::send);
+        TurnSessionStatus status = new TurnSessionStatus(exchange, this.networkEvents, () -> this.turnsInTransit);
 
         this.networkStatus = status;
         this.peerIds       = this.createTurnPeerIds();
 
-        this.turnExchange = new TurnExchange(transport, this.outgoingTurn::send);
+        this.turnExchange = exchange;
         this.turnStatus   = status;
 
         this.turnsInTransit     = turnsInTransit + this.latency;
@@ -1745,7 +1826,7 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
 
         this.turnRate = transport instanceof TurnRateTransport rated ? rated.getTurnRate().getTurnsPerSecond() : 0;
 
-        this.outgoingTurn.setTurnSender(new TransportTurnSender(transport), turnsInTransit);
+        this.outgoingTurn.setTurnSender(new ExchangeTurnSender(exchange), turnsInTransit);
 
         this.networkEvents.addDesyncListener(this::logSyncMismatch);
     }
@@ -1880,9 +1961,8 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
     }
 
     /**
-     * Writes the session game's state that its turn steps change outside the game: the lengths of the history and of the save points, the
-     * command pause, the pause view, the pause rule's state ({@link PauseRule#writeSnapshot}), the turns in transit, the latency, the turns per
-     * second and whether the local player is the lowest present player.
+     * Writes the session game's state that its turn steps change outside the game: the lengths of the history and of the save points and the values
+     * of the turn steps ({@link #writeTurnValues}).
      *
      * @param writer the writer of the snapshot
      */
@@ -1890,6 +1970,15 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
         writer.writeInt(this.history.size());
         writer.writeInt(this.savePoints.size());
 
+        this.writeTurnValues(writer);
+    }
+
+    /**
+     * Writes the values that the turn steps change outside the game: the command pause, the pause view, the pause rule's state
+     * ({@link PauseRule#writeSnapshot}), the turns in transit, the latency, the turns per second and whether the local player is the lowest
+     * present player.
+     */
+    private void writeTurnValues(@NotNull StateSnapshotWriter writer) {
         writer.writeBoolean(this.commandPaused);
         this.pauseState.writeSnapshot(writer);
         this.pauseRule.writeSnapshot(writer);
@@ -1925,6 +2014,13 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
             this.savePoints.subList(savePointCount, this.savePoints.size()).clear();
         }
 
+        this.readTurnValues(reader);
+    }
+
+    /**
+     * Reads the values of the turn steps back ({@link #writeTurnValues}).
+     */
+    private void readTurnValues(@NotNull StateSnapshotReader reader) throws IOException {
         this.commandPaused = reader.readBoolean();
         this.pauseState.readSnapshot(reader);
         this.pauseRule.readSnapshot(reader);
@@ -2009,6 +2105,8 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
      * Attaches the session that runs this game's recorded commands: it makes the Sync record after the commands of each
      * step ({@link #onCommandsExecuted()}) and runs the startup turn's commands ({@link #getStartupTurnCommandCount()}) as the
      * startup turn step; the network is attached before. The session's next command places the saves of the game ({@link #recordSavePoint}).
+     * The snapshot of the session includes the values that the turn steps change, those of a session game through its loop
+     * ({@link ScrSessionLoop}).
      *
      * @param session the session of this game's runtime
      */
@@ -2017,6 +2115,77 @@ public final class LiveGame implements ScrModCommandSubmitter, ScrPauseRequester
 
         session.setCommandsExecutedListener(this::onCommandsExecuted);
         session.setStartupTurnCommandCount(this::getStartupTurnCommandCount);
+
+        if (this.sessionOutgoing == null) {
+            session.setSessionState(new TurnSession());
+        }
+    }
+
+    /**
+     * Saves the current values, between two ticks.
+     * <p>
+     * Saves the recorded commands, chat messages and save points, the turns in transit of a network game, the outgoing turn and the Dynamic Turn
+     * Rate.
+     *
+     * @return the saved values, which cannot be restored after a player left the network game
+     * @throws IllegalStateException if the game is a session game
+     */
+    @Override
+    public StatePart.@NotNull SavedValues saveValues() {
+        if (this.sessionOutgoing != null) {
+            throw Exceptions.newIllegalStateException("A session game cannot save a state.");
+        }
+
+        TurnExchange exchange = this.turnExchange;
+        DynamicTurnRate rules = this.dynamicTurnRate;
+
+        List<ReplayCommand> savedHistory = List.copyOf(this.history);
+        List<ReplayCommand> savedChat = List.copyOf(this.chatRecords);
+        List<ReplaySavePoint> savedPoints = List.copyOf(this.savePoints);
+
+        StatePart.SavedValues turns = exchange == null ? null : exchange.saveTurns(OutgoingTurnBuffer.MAXIMUM_TURNS_IN_TRANSIT);
+        StatePart.SavedValues outgoing = this.outgoingTurn.saveValues();
+        StatePart.SavedValues turnRate = rules == null ? null : rules.saveValues();
+
+        return new StatePart.SavedValues() {
+            /**
+             * Checks whether the values can be restored. Called before the game and the parts are changed.
+             *
+             * @throws IllegalStateException if a player left the network game
+             */
+            @Override
+            public void checkRestore() {
+                if (turns != null) {
+                    turns.checkRestore();
+                }
+            }
+
+            /**
+             * Restores the values. Called after the game was restored and before the listeners are called.
+             * <p>
+             * The turns are restored before the outgoing turn, from which they can send turns.
+             */
+            @Override
+            public void restore() {
+                LiveGame live = LiveGame.this;
+
+                synchronized (live.replayLock) {
+                    replaceAll(live.history, savedHistory);
+                    replaceAll(live.chatRecords, savedChat);
+                    replaceAll(live.savePoints, savedPoints);
+                }
+
+                if (turns != null) {
+                    turns.restore();
+                }
+
+                outgoing.restore();
+
+                if (turnRate != null) {
+                    turnRate.restore();
+                }
+            }
+        };
     }
 
     /**

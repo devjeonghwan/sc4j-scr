@@ -13,6 +13,7 @@ import org.fogofwarlabs.sc4j.engine.client.ui.definition.ControlDefinition;
 import org.fogofwarlabs.sc4j.engine.client.ui.definition.DialogDefinition;
 import org.fogofwarlabs.sc4j.engine.player.Player;
 import org.fogofwarlabs.sc4j.engine.resource.graphics.*;
+import org.fogofwarlabs.sc4j.engine.simulation.StatePart;
 import org.fogofwarlabs.sc4j.scr.client.ChatPrompt;
 import org.fogofwarlabs.sc4j.scr.client.cursor.GameCursor;
 import org.fogofwarlabs.sc4j.scr.client.cursor.ScrCursorUtils;
@@ -84,7 +85,7 @@ import java.util.function.LongSupplier;
  * Loaded control IDs select status values, wireframes, production icons, tooltips and dialog state.
  */
 public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRectangles, ScrHudLayout.Console, ScrMessageDisplay.Lines,
-                                          ScrSideBarArea.Bar {
+                                          ScrSideBarArea.Bar, StatePart {
     /**
      * The colour of {@link #ATTACK_ALERT_PING} pings on the engine minimap, packed {@code 0xRRGGBBAA}: red, as its {@code tblink} row.
      */
@@ -5535,6 +5536,44 @@ public final class ConsoleView implements AutoCloseable, LocalDisplay.ConsoleRec
      */
     public void blinkUnit(int poolIndex, int count, int paletteIndex) {
         this.minimapBlinks.put(poolIndex, new int[]{count, paletteIndex});
+    }
+
+    /**
+     * Saves the current values, between two ticks.
+     * <p>
+     * Saves the shown resource counts, the pressed command buttons, the talking portrait and the blinking dots of the minimap. The portrait talks for
+     * the rest of its time after the restore. The restore also ends the minimap pings and draws the minimap again.
+     *
+     * @return the saved values
+     */
+    @Override
+    public StatePart.@NotNull SavedValues saveValues() {
+        StatePart.SavedValues resources = this.resourceBar.saveValues();
+        StatePart.SavedValues press = this.hotkeyPress.saveValues();
+
+        int savedType = this.transmissionType;
+        long savedDuration = this.transmissionEnd - this.sceneClock.getAsLong();
+
+        Map<Integer, int[]> blinks = new HashMap<>();
+
+        this.minimapBlinks.forEach((poolIndex, blink) -> blinks.put(poolIndex, blink.clone()));
+
+        return () -> {
+            resources.restore();
+            press.restore();
+
+            this.endTransmission();
+
+            if (savedType >= 0 && savedDuration > 0) {
+                this.showTransmission(savedType, savedDuration, this.sceneClock.getAsLong());
+            }
+
+            this.minimapBlinks.clear();
+            blinks.forEach((poolIndex, blink) -> this.minimapBlinks.put(poolIndex, blink.clone()));
+
+            this.minimapPings.clear();
+            this.minimapRefresh = true;
+        };
     }
 
     /**

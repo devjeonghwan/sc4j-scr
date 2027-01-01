@@ -1,6 +1,7 @@
 package org.fogofwarlabs.sc4j.scr.client;
 
 import org.fogofwarlabs.sc4j.engine.app.SceneClient;
+import org.fogofwarlabs.sc4j.engine.session.GameSession;
 import org.fogofwarlabs.sc4j.scr.client.configuration.ClientOptions;
 import org.fogofwarlabs.sc4j.scr.client.world.GameViewport;
 import org.fogofwarlabs.sc4j.scr.client.world.ScrCameraDriver;
@@ -73,6 +74,11 @@ final class LoadedGameFactory {
                                                     this.triggerSounds, this.localInput, this.stage, this.endNotice);
         OutcomeDialogs outcomes = new OutcomeDialogs(session, this.client, this.games, this.contexts, this.triggerSounds, this.warnings,
                                                      this.scoreScreens);
+        GameSession running = session.getGameSession();
+
+        if (running != null) {
+            running.getSimulation().addStatePart(presenter);
+        }
 
         return new LoadedGame(session, presenter, outcomes, new ActionRates(session, this.options));
     }

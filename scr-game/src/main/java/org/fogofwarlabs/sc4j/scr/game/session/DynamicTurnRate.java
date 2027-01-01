@@ -1,5 +1,6 @@
 package org.fogofwarlabs.sc4j.scr.game.session;
 
+import org.fogofwarlabs.sc4j.engine.simulation.StatePart;
 import org.fogofwarlabs.sc4j.scr.data.format.replay.ReplayCommandIds;
 import org.jetbrains.annotations.NotNull;
 
@@ -25,8 +26,10 @@ import java.util.function.LongSupplier;
  * <p>
  * Every machine runs the same rules on its own stalls; the turns per second change only when a Turn Rate or Dynamic Turn Rate command
  * executes ({@link #onTurnRateChanged}, {@link #onScanResult}, {@link #onScanStart}). The clock is in nanoseconds.
+ * <p>
+ * After the game went back to a saved state ({@link #saveValues()}) every measurement starts again at the current time.
  */
-final class DynamicTurnRate {
+final class DynamicTurnRate implements StatePart {
     /**
      * The turns-per-second values the rules step between.
      */
@@ -331,6 +334,38 @@ final class DynamicTurnRate {
         this.changes   = 0;
         this.startTime = now;
         this.state     = this.enabled ? WAITING : ADJUSTING;
+    }
+
+    /**
+     * Saves the current values, between two ticks.
+     * <p>
+     * Saves the state and the changes made. The restore drops the stalls and starts the running wait or scan again.
+     *
+     * @return the saved values
+     */
+    @Override
+    public StatePart.@NotNull SavedValues saveValues() {
+        boolean savedTurnRateChanged = this.turnRateChanged;
+        int savedState = this.state;
+        int savedChanges = this.changes;
+
+        return () -> {
+            long now = this.clock.getAsLong();
+
+            this.stalled = false;
+            this.lagEvents.clear();
+
+            this.state     = savedState;
+            this.changes   = savedChanges;
+            this.scanSteps = 0;
+
+            this.startTime  = now;
+            this.changeTime = now;
+            this.scanTime   = now;
+
+            this.turnRateChanged    = savedTurnRateChanged;
+            this.turnRateChangeTime = now;
+        };
     }
 
     /**
